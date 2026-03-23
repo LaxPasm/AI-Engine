@@ -1,0 +1,118 @@
+local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
+
+local CELL_SIZE = 50
+
+local SpatialGrid = {}
+
+local sharedGrid = SharedTable.new()
+local entityCells = {}
+local connections = {}
+local isInitialized = false
+
+local function GetCellKey(position: Vector3)
+	local cx = math.floor(position.X / CELL_SIZE)
+	local cy = math.floor(position.Y / CELL_SIZE)
+	local cz = math.floor(position.Z / CELL_SIZE)
+	return string.format("%d,%d,%d", cx, cy, cz)
+end
+
+function SpatialGrid:Initialize()
+	if isInitialized then return end
+	if not RunService:IsServer() then return end
+	isInitialized = true
+
+	for _, npc in ipairs(CollectionService:GetTagged("AI")) do
+		self:AddEntity(npc)
+	end
+	
+	connections.added = CollectionService:GetInstanceAddedSignal("AI"):Connect(function(npc)
+		self:AddEntity(npc)
+	end)
+	
+	connections.removed = CollectionService:GetInstanceRemovedSignal("AI"):Connect(function(npc)
+		self:RemoveEntity(npc)
+	end)
+	
+	connections.heartbeat = RunService.Heartbeat:Connect(function()
+		self:UpdateEntities()
+	end)
+end
+
+function SpatialGrid:AddEntity(npc: Model)
+	if not npc.PrimaryPart then return end
+	
+	local cellKey = GetCellKey(npc.PrimaryPart.Position)
+	entityCells[npc] = cellKey
+	
+	if not sharedGrid[cellKey] then
+		sharedGrid[cellKey] = SharedTable.new()
+	end
+	sharedGrid[cellKey][npc] = true
+end
+
+function SpatialGrid:RemoveEntity(npc: Model)
+	local cellKey = entityCells[npc]
+	if cellKey and sharedGrid[cellKey] then
+		sharedGrid[cellKey][npc] = nil
+	end
+	entityCells[npc] = nil
+end
+
+function SpatialGrid:UpdateEntities()
+	for npc, oldCellKey in pairs(entityCells) do
+		if npc.Parent and npc.PrimaryPart then
+			local newCellKey = GetCellKey(npc.PrimaryPart.Position)
+			if newCellKey ~= oldCellKey then
+				if sharedGrid[oldCellKey] then
+					sharedGrid[oldCellKey][npc] = nil
+				end
+				if not sharedGrid[newCellKey] then
+					sharedGrid[newCellKey] = SharedTable.new()
+				end
+				sharedGrid[newCellKey][npc] = true
+				entityCells[npc] = newCellKey
+			end
+		else
+			self:RemoveEntity(npc)
+		end
+	end
+end
+
+function SpatialGrid:QueryRadius(position: Vector3, radius: number)
+	local results = {}
+	
+	local minX = math.floor((position.X - radius) / CELL_SIZE)
+	local maxX = math.floor((position.X + radius) / CELL_SIZE)
+	local minY = math.floor((position.Y - radius) / CELL_SIZE)
+	local maxY = math.floor((position.Y + radius) / CELL_SIZE)
+	local minZ = math.floor((position.Z - radius) / CELL_SIZE)
+	local maxZ = math.floor((position.Z + radius) / CELL_SIZE)
+	
+	local radiusSq = radius * radius
+	
+	for cx = minX, maxX do
+		for cy = minY, maxY do
+			for cz = minZ, maxZ do
+				local cellKey = string.format("%d,%d,%d", cx, cy, cz)
+				local cell = sharedGrid[cellKey]
+				
+				if cell then
+					for npc, _ in pairs(cell) do
+						local model = npc :: Model
+						if model and model.PrimaryPart then
+							local distSq = (model.PrimaryPart.Position - position).Magnitude ^ 2
+							if distSq <= radiusSq then
+								table.insert(results, model)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	
+	return results
+end
+
+return SpatialGrid

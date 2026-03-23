@@ -14,6 +14,7 @@ local AIRegistry = require(Modules:WaitForChild("Registry"))
 local FactionModule = require(Modules:WaitForChild("FactionModule"))
 local AIConfig = require(Modules:WaitForChild("AIConfig"))
 local AIEventBus = require(Modules:WaitForChild("AIEventBus"))
+local SpatialGrid = require(Modules:WaitForChild("SpatialGrid"))
 
 -- Framework-agnostic service module. Works with Registry lifecycle (Init/Start).
 -- For Knit-based games, use AIEngine/KnitAdapter.luau instead of requiring this directly.
@@ -95,6 +96,8 @@ function AIService:Init(registry, _name)
 	if not ST_Registry:GetSharedTable("AI") then
 		ST_Registry:SetSharedTable("AI", SharedTable.new())
 	end
+	
+	SpatialGrid:Initialize()
 end
 
 -- Registry lifecycle: Start is called after all modules have been Init'd.

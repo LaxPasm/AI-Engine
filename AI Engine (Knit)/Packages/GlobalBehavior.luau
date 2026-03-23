@@ -9,6 +9,7 @@ local Modules = AI_Directory:WaitForChild("Modules")
 local PathingAPI = require(Modules:WaitForChild("SimplePath"))
 local FactionModule = require(Modules:WaitForChild("FactionModule"))
 local HealthModule = require(Modules:WaitForChild("HealthModule"))
+local SpatialGrid = require(Modules:WaitForChild("SpatialGrid"))
 
 local BehaviorModule = {}
 
@@ -45,43 +46,42 @@ function BehaviorModule:AlertRegion(NPC:Model,Enemy:Model,Radius:number,Ignores:
 		end
 		
 		local tag = TagName or "AI"
-		local Targets = nil
+		local Targets = {}
 		
-		local ActiveEntities = CollectionService:GetTagged(tag)
+		local ActiveEntities
+		if tag == "AI" then
+			ActiveEntities = SpatialGrid:QueryRadius(NPC.PrimaryPart.Position, Radius)
+		else
+			ActiveEntities = CollectionService:GetTagged(tag)
+		end
 		
-		if #ActiveEntities < 50 then
-			Targets = {}
+		for _,Target:Model in ipairs(ActiveEntities) do
+			local Continue = true
 			
-			for _,Target:Model in ipairs(ActiveEntities) do
-				local Continue = true
-				
-				if Target == NPC then
-					continue
+			if Target == NPC then
+				continue
+			end
+			
+			for i,v in ipairs(Ignores) do
+				if Target:HasTag(v) then
+					Continue = false
+					break
 				end
-				
-				for i,v in ipairs(Ignores) do
-					if Target:HasTag(v) then
-						Continue = false
-						break
+			end
+			
+			if Continue then
+				if Target.PrimaryPart then
+					-- Faction Hostility Check
+					if not FactionModule:IsHostile(NPC, Target) then
+						continue
 					end
-				end
-				
-				if Continue then
-					if Target.PrimaryPart then
-						-- Faction Hostility Check
-						if not FactionModule:IsHostile(NPC, Target) then
-							continue
-						end
 
-						local Root = Target.PrimaryPart
-						local Magnitude = math.abs((Root.Position-NPC.PrimaryPart.Position).Magnitude)
-						
-						if Magnitude <= Radius then
-							table.insert(Targets,Target)
-						end
+					local Root = Target.PrimaryPart
+					local Magnitude = math.abs((Root.Position-NPC.PrimaryPart.Position).Magnitude)
+					
+					if Magnitude <= Radius then
+						table.insert(Targets,Target)
 					end
-				else
-					continue
 				end
 			end
 		end
@@ -103,14 +103,21 @@ function BehaviorModule:GenerateSerial()
 	return NewSerial
 end
 
-function BehaviorModule:ReturnTargetsInRange(NPC:Model,Range:number,Ignores:{},TargetTags:{},Ordered:boolean)
-	if NPC and Range and TargetTags then
+function BehaviorModule:ReturnTargetsInRange(NPC:Model,Range:number,Ignores:{},TargetTags:{},OrderedList:boolean)
+	if NPC and NPC.PrimaryPart and Range and TargetTags then
 		local Targets = {}
 		local Ordered = {}
 		local Final = {}
 
-		for _,v:PVInstance in ipairs(TargetTags) do
-			for _, Item in ipairs(CollectionService:GetTagged(v)) do
+		for _,v:string in ipairs(TargetTags) do
+			local Items
+			if v == "AI" then
+				Items = SpatialGrid:QueryRadius(NPC.PrimaryPart.Position, Range)
+			else
+				Items = CollectionService:GetTagged(v)
+			end
+			
+			for _, Item in ipairs(Items) do
 				local Insert = true
 
 				for _, Ignore in ipairs(Ignores) do

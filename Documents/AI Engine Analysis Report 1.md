@@ -44,49 +44,7 @@
 
 ---
 
-## 3. NavMesh / Navigation Region Support
-
-**Currently:** Pathfinding relies entirely on Roblox's built-in `PathfindingService`, with no way to define custom navigation regions, link meshes, or set per-area costs.
-
-**Proposal:** An abstraction layer over `PathfindingService` that supports:
-- **Navigation Regions** — tagged areas with custom costs (e.g., water = 3×, road = 0.5×)
-- **Off-mesh Links** — teleporters, ladders, ziplines that `PathfindingService` doesn't know about
-- **Path modifiers** per behavior — some NPCs avoid roads, others stick to them
-
-| Benefit | Detail |
-|---|---|
-| **Smarter pathing** | NPCs route realistically instead of always taking the shortest geometric path. |
-| **Game-specific navigation** | Supports doors, elevators, portals without hacks. |
-| **Per-NPC customization** | Different NPC types can have different movement semantics. |
-
-**Affected files:** New `Modules/NavigationModule.luau`, changes to `HybridPathfollower.luau:MoveTo()`, integration with `ExampleNPC` templates.
-**Complexity:** ★★★★☆
-
----
-
-## 4. LOD / Quality Tiers for Server-Side Updates
-
-**Currently:** All NPCs run at the same server tick rate (~19–20 Hz). The `Worker.luau` INTERVAL is per-actor, not per-NPC.
-
-**Proposal:** NPC-level LOD tiers on the **server**:
-- **Tier 0 (nearby):** Full-rate updates (20 Hz)
-- **Tier 1 (mid-range):** Half-rate (10 Hz)
-- **Tier 2 (far / culled):** Minimal (2–5 Hz) — only wander timer, no senses
-
-Tier classification would reuse existing `Culled` / distance data that the client already calculates and writes back as attributes.
-
-| Benefit | Detail |
-|---|---|
-| **Server CPU savings** | Far-away NPCs consume a fraction of the budget. |
-| **Linear scaling** | Supports 200–500+ NPCs without proportional CPU cost. |
-| **No visual impact** | Players never see far-away NPCs running at reduced fidelity. |
-
-**Affected files:** `Worker.luau` (per-NPC skip logic), `AIService.luau` (tier classification), optional attribute feedback from `HybridClientController.luau`.
-**Complexity:** ★★★☆☆
-
----
-
-## 5. Debug / Inspector Toolkit
+## . Debug / Inspector Toolkit
 
 **Currently:** Debug support is limited to `debug.profilebegin/end` tags and a basic culling-debug overlay on the client. There is no way to inspect an NPC's state, current path, faction, or behavior tree node at runtime.
 
@@ -108,26 +66,7 @@ Tier classification would reuse existing `Culled` / distance data that the clien
 
 ---
 
-## 6. Hot-Reload / Live-Edit of Behavior Modules
-
-**Currently:** `Worker.luau` loads all behavior modules once at startup via `require()`. Changing behavior code requires a full server restart.
-
-**Proposal:** A `BehaviorReloader` that:
-- Watches for a `ReloadBehaviors` BindableEvent
-- Clears cached modules and re-requires behavior folders
-- Messages all actors to refresh their `LoadedBehaviors` table
-
-| Benefit | Detail |
-|---|---|
-| **Iteration speed** | Designers can tweak NPC behavior without restarting the server. |
-| **Studio workflow** | Works with Roblox Studio's script hot-reloading. |
-
-**Affected files:** `Worker.luau`, new `Modules/BehaviorReloader.luau`, small hook in `AIService.luau`.
-**Complexity:** ★★☆☆☆
-
----
-
-## 7. Formation / Group Movement
+## 4. Formation / Group Movement
 
 **Currently:** NPCs move independently. There is no concept of coordinated movement or formations.
 
