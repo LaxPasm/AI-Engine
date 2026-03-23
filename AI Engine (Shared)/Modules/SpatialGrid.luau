@@ -55,16 +55,22 @@ function SpatialGrid:AddEntity(npc: Instance)
 	local cellKey = GetCellKey(position)
 	entityCells[npc] = cellKey
 	
+	local npcId = npc:GetAttribute("UUID") or npc.Name
+	if not npcId then return end
+
 	if not sharedGrid[cellKey] then
 		sharedGrid[cellKey] = SharedTable.new()
 	end
-	sharedGrid[cellKey][npc] = true
+	sharedGrid[cellKey][npcId] = true
 end
 
 function SpatialGrid:RemoveEntity(npc: Instance)
 	local cellKey = entityCells[npc]
 	if cellKey and sharedGrid[cellKey] then
-		sharedGrid[cellKey][npc] = nil
+		local npcId = npc:GetAttribute("UUID") or npc.Name
+		if npcId then
+			sharedGrid[cellKey][npcId] = nil
+		end
 	end
 	entityCells[npc] = nil
 end
@@ -76,13 +82,16 @@ function SpatialGrid:UpdateEntities()
 			if position then
 				local newCellKey = GetCellKey(position)
 				if newCellKey ~= oldCellKey then
-					if sharedGrid[oldCellKey] then
-						sharedGrid[oldCellKey][npc] = nil
+					local npcId = npc:GetAttribute("UUID") or npc.Name
+					if npcId then
+						if sharedGrid[oldCellKey] then
+							sharedGrid[oldCellKey][npcId] = nil
+						end
+						if not sharedGrid[newCellKey] then
+							sharedGrid[newCellKey] = SharedTable.new()
+						end
+						sharedGrid[newCellKey][npcId] = true
 					end
-					if not sharedGrid[newCellKey] then
-						sharedGrid[newCellKey] = SharedTable.new()
-					end
-					sharedGrid[newCellKey][npc] = true
 					entityCells[npc] = newCellKey
 				end
 			else
@@ -113,14 +122,16 @@ function SpatialGrid:QueryRadius(position: Vector3, radius: number)
 				local cell = sharedGrid[cellKey]
 				
 				if cell then
-					for npc, _ in pairs(cell) do
-						local entity = npc :: Instance
-						local entityPos = GetEntityPosition(entity)
-						
-						if entityPos then
-							local distSq = (entityPos - position).Magnitude ^ 2
-							if distSq <= radiusSq then
-								table.insert(results, entity)
+					for entityId, _ in pairs(cell) do
+						local entity = CollectionService:GetTagged(entityId)[1]
+						if entity then
+							local entityPos = GetEntityPosition(entity)
+							
+							if entityPos then
+								local distSq = (entityPos - position).Magnitude ^ 2
+								if distSq <= radiusSq then
+									table.insert(results, entity)
+								end
 							end
 						end
 					end

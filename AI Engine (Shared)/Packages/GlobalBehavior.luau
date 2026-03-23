@@ -9,6 +9,7 @@ local Modules = AI_Directory:WaitForChild("Modules")
 local PathingAPI = require(Modules:WaitForChild("SimplePath"))
 local FactionModule = require(Modules:WaitForChild("FactionModule"))
 local HealthModule = require(Modules:WaitForChild("HealthModule"))
+local SpatialGrid = require(Modules:WaitForChild("SpatialGrid"))
 
 local BehaviorModule = {}
 
@@ -55,47 +56,41 @@ function BehaviorModule:AlertRegion(NPC:Instance, Enemy:Instance, Radius:number,
 		end
 		
 		local tag = TagName or "AI"
-		local Targets = nil
+		local Targets = {}
 		
-		local ActiveEntities = CollectionService:GetTagged(tag)
+		-- Use SpatialGrid instead of full O(n) iteration
+		local ActiveEntities = SpatialGrid:QueryRadius(NPCPos, Radius)
 		
-		if #ActiveEntities < 50 then
-			Targets = {}
-			
-			for _,Target:Model in ipairs(ActiveEntities) do
-				local Continue = true
-				
-				if Target == NPC then
-					continue
-				end
-				
-				for i,v in ipairs(Ignores) do
-					if Target:HasTag(v) then
-						Continue = false
-						break
-					end
-				end
-				
-				if Continue then
-					if Target.PrimaryPart then
-						-- Faction Hostility Check
-						if not FactionModule:IsHostile(NPC, Target) then
-							continue
-						end
+		for _,Target:Instance in ipairs(ActiveEntities) do
+			if not Target:HasTag(tag) then
+				continue
+			end
 
-						local TargetPos = GetEntityPosition(Target)
-						
-						if TargetPos then
-							local Magnitude = (TargetPos - NPCPos).Magnitude
-							
-							if Magnitude <= Radius then
-								table.insert(Targets,Target)
-							end
-						end
-					end
-				else
-					continue
+			local Continue = true
+			
+			if Target == NPC then
+				continue
+			end
+			
+			for i,v in ipairs(Ignores) do
+				if Target:HasTag(v) then
+					Continue = false
+					break
 				end
+			end
+			
+			if Continue then
+				local TargetPos = GetEntityPosition(Target)
+				if TargetPos then
+					-- Faction Hostility Check
+					if not FactionModule:IsHostile(NPC, Target) then
+						continue
+					end
+
+					table.insert(Targets,Target)
+				end
+			else
+				continue
 			end
 		end
 		
@@ -122,45 +117,47 @@ function BehaviorModule:ReturnTargetsInRange(NPC:Instance, Range:number, Ignores
 		local Ordered = {}
 		local Final = {}
 
-		for _,v:PVInstance in ipairs(TargetTags) do
-			for _, Item in ipairs(CollectionService:GetTagged(v)) do
-				local Insert = true
+		local NPCPos = GetEntityPosition(NPC)
+		if not NPCPos then return {} end
 
-				for _, Ignore in ipairs(Ignores) do
-					if Item:HasTag(Ignore) then
-						Insert = false
-					end
+		-- Replace O(n) CollectionService loop with SpatialGrid lookup
+		local ActiveEntities = SpatialGrid:QueryRadius(NPCPos, Range)
+
+		for _, Item in ipairs(ActiveEntities) do
+			local hasTag = false
+			for _, tag in ipairs(TargetTags) do
+				if Item:HasTag(tag) then
+					hasTag = true
+					break
 				end
+			end
 
-				if Insert and Item:IsDescendantOf(workspace) and (Item:IsA("Model") or Item:IsA("BasePart")) then
-					-- Faction Hostility Check
-					if FactionModule:IsHostile(NPC, Item) then
-						table.insert(Targets,Item)
+			if not hasTag then continue end
+
+			local Insert = true
+			for _, Ignore in ipairs(Ignores) do
+				if Item:HasTag(Ignore) then
+					Insert = false
+					break
+				end
+			end
+
+			if Insert and Item:IsDescendantOf(workspace) and (Item:IsA("Model") or Item:IsA("BasePart")) then
+				-- Faction Hostility Check
+				if FactionModule:IsHostile(NPC, Item) then
+					local TargetPos = GetEntityPosition(Item)
+					if TargetPos then
+						local Magnitude = (NPCPos - TargetPos).Magnitude
+						local Relationship = FactionModule:GetEntityRelationship(NPC, Item)
+						table.insert(Ordered,{Item,Magnitude,Relationship})
 					end
 				end
 			end
 		end
 
-		if #Targets > 0 then
-			for _, PossibleTarget:Instance in ipairs(Targets) do
-				local TargetPos = GetEntityPosition(PossibleTarget)
-				local NPCPos = GetEntityPosition(NPC)
-
-				if TargetPos and NPCPos then
-					local Magnitude = (NPCPos - TargetPos).Magnitude
-
-					if Magnitude <= Range then
-						local Relationship = FactionModule:GetEntityRelationship(NPC, PossibleTarget)
-						table.insert(Ordered,{PossibleTarget,Magnitude,Relationship})
-					end
-				end
-			end
-
+		if #Ordered > 0 then
 			table.sort(Ordered, function(a, b)
 				-- Priority Score = Distance / Absolute Relationship
-				-- Lower score = higher priority
-				-- math.abs is used because hostility is negative. 
-				-- We add a tiny epsilon to avoid division by zero, though IsHostile already ensures it's < 0.
 				local scoreA = a[2] / math.max(0.001, math.abs(a[3]))
 				local scoreB = b[2] / math.max(0.001, math.abs(b[3]))
 				
@@ -178,6 +175,8 @@ function BehaviorModule:ReturnTargetsInRange(NPC:Instance, Range:number, Ignores
 			return {}
 		end
 	end
+	
+	return {}
 end
 
 function BehaviorModule:ReturnNormalTable(SharedTable:SharedTable)
@@ -192,14 +191,14 @@ function BehaviorModule:ReturnNormalTable(SharedTable:SharedTable)
 	return NormalTable
 end
 
-function BehaviorModule:InLOS(Sender:Model,StartPosition:Vector3,Target:Model,Range:number)
-	if Sender and StartPosition and Target and Target:GetAttribute("Class") and Target.PrimaryPart then
-		local Class = Target:GetAttribute("Class")
-		local Root = Target.PrimaryPart
+function BehaviorModule:InLOS(Sender:Instance, StartPosition:Vector3, Target:Instance, Range:number)
+	if Sender and StartPosition and Target and Target:GetAttribute("Class") then
+		local TargetPos = GetEntityPosition(Target)
+		if not TargetPos then return false end
 
-		local Vector = (StartPosition-Root.Position)
+		local Vector = (StartPosition - TargetPos)
 		local Unit = Vector.Unit
-		local Magnitude = math.abs(Vector.Magnitude)
+		local Magnitude = Vector.Magnitude
 
 		if not Range then
 			Range = 500
@@ -288,7 +287,7 @@ function BehaviorModule:IsInFOV(Sender:Instance, FOV:number, Target:Instance, De
 			-- Debugging: Visualize the FOV
 			if Debug then
 				local inFOV = DotProduct >= CosHalfFOV
-				BehaviorModule:DebugFOV(SenderRoot, FOV, inFOV)
+				BehaviorModule:DebugFOV(Sender, FOV, inFOV)
 			end
 
 			-- Check if the dot product falls within the FOV
