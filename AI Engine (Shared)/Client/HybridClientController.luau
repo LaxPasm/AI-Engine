@@ -31,7 +31,8 @@ local Workspace         = game:GetService("Workspace")
 local CollectionService = game:GetService("CollectionService")
 
 local Packages = ReplicatedStorage:WaitForChild("Packages")
-local Trove    = require(Packages:WaitForChild("Trove"))
+local Knit = require(Packages:WaitForChild("Knit"))
+local Trove = require(Packages:WaitForChild("Trove"))
 
 local AIConfig = require(ReplicatedStorage:WaitForChild("AIConfig"))
 
@@ -93,16 +94,18 @@ UserGameSettings:GetPropertyChangedSignal("SavedQualityLevel"):Connect(UpdateQua
 -- or pass custom IDs per rig using the RigAnimations attribute.
 -- ============================================================
 local AnimationIDs = {
-	Idle  = "rbxassetid://507766388",
-	Walk  = "rbxassetid://507767714",
-	Run   = "rbxassetid://507767714",
-	Death = "rbxassetid://507767714", -- Replace with your death animation
+	Idle = "rbxassetid://73075695707720",
+	Walk = "rbxassetid://81055692722800",
+	Run  = "rbxassetid://507767714",
+	Death = "rbxassetid://913376220", -- death animation
 }
 
 -- ============================================================
 -- MODULE
 -- ============================================================
-local HybridClientController = {}
+local HybridClientController = Knit.CreateController({
+	Name = "HybridClientController",
+})
 
 -- HOOK: Fired AFTER a rig is cloned and staged, BEFORE it is scaled
 -- and moved to Workspace. Use this for custom appearances.
@@ -125,6 +128,11 @@ local PerformanceStats     = {
 	BatchChecks = 0, GroupChecks = 0, BatchTime = 0,
 	GroupTime = 0, VisibleUpdateChecks = 0, VisibleUpdateTime = 0, BackfaceSkips = 0,
 }
+
+-- Registry check for debug enabled
+local function isDebugEnabled()
+	return Workspace:GetAttribute("NPC_Cull_Debug") == true
+end
 
 local BatchedRigs          = {}
 local BatchedRigIndex      = {}
@@ -528,8 +536,12 @@ function HybridClientController:MountRig(GhostPart: BasePart)
 		end
 	end
 
+	if isDebugEnabled() then
+		print(string.format("[Hybrid Debug] MountRig START for %s (Type: %s, ModelName: %s)", GhostPart.Name, RigType, tostring(ModelName)))
+	end
+
 	if not SourceRig or not SourceRig:IsA("Model") then
-		warn("[HybridClient] No source rig found for Type:", RigType, "ModelName:", ModelName)
+		warn("[Hybrid Debug] No source rig found for Type:", RigType, "ModelName:", ModelName, "in folder:", RigFolder and RigFolder:GetFullName() or "N/A")
 		GhostPart:SetAttribute("PreparingRig", nil)
 		return
 	end
@@ -552,6 +564,10 @@ function HybridClientController:MountRig(GhostPart: BasePart)
 
 			-- HOOK: game-specific appearance scripts (fire synchronously)
 			HybridClientController.OnRigMounting:Fire(VisualRig, GhostPart, StagingFolder)
+
+			if isDebugEnabled() then
+				print(string.format("[Hybrid Debug] Rig cloned and staged for %s", GhostPart.Name))
+			end
 
 			-- Scale rig (game hooks can set RigScale attribute on GhostPart)
 			local scale = GhostPart:GetAttribute("RigScale") or 1
@@ -576,11 +592,11 @@ function HybridClientController:MountRig(GhostPart: BasePart)
 					if ok and track then
 						LoadedTracks[animName] = track
 					else
-						warn(string.format("[HybridClient] Failed to load anim %s (%s) for %s", animName, animId, GhostPart.Name))
+						warn(string.format("[Hybrid Debug] Failed to load anim %s (%s) for %s", animName, animId, GhostPart.Name))
 					end
 				end
 			else
-				warn("[HybridClient] No Humanoid in rig for Type:", RigType)
+				warn(string.format("[Hybrid Debug] No Humanoid in rig for %s", GhostPart.Name))
 			end
 
 			VisualRig:PivotTo(GhostPart.CFrame)
@@ -649,7 +665,7 @@ function HybridClientController:MountRig(GhostPart: BasePart)
 		end)
 
 		if not success then
-			warn(string.format("[HybridClient] MountRig CRASHED for %s: %s", GhostPart.Name, tostring(err)))
+			warn(string.format("[Hybrid Debug] MountRig CRASHED for %s: %s", GhostPart.Name, tostring(err)))
 		end
 		GhostPart:SetAttribute("PreparingRig", nil)
 	end)
@@ -726,38 +742,50 @@ end
 -- ============================================================
 -- START
 -- ============================================================
-function HybridClientController:Start()
+function HybridClientController:KnitStart()
 	local AI_Workspace = Workspace:WaitForChild("AI_Workspace")
 
+	-- Listen for new Ghost Parts
 	AI_Workspace.ChildAdded:Connect(function(child)
 		if child:GetAttribute("IsHybrid") then
 			self:MountRig(child)
 		end
 	end)
 
+	-- Catch Ghost Parts that existed before the script ran
 	for _, child in ipairs(AI_Workspace:GetChildren()) do
 		if child:GetAttribute("IsHybrid") then
 			self:MountRig(child)
 		end
 	end
 
+	-- Toggle Listener
 	Workspace:GetAttributeChangedSignal("NPC_Cull_Debug"):Connect(function()
 		self:_ToggleDebug(Workspace:GetAttribute("NPC_Cull_Debug") == true)
 	end)
-
+	
+	-- Centralized Death / CleanUp Handling
 	CollectionService:GetInstanceAddedSignal("CleanUp"):Connect(function(ghost)
 		local data = ActiveRigs[ghost]
-		if data then self:HandleDeath(ghost, data) end
+		if data then
+			self:HandleDeath(ghost, data)
+		end
 	end)
+	
+	-- Check for already dead ones (if any)
 	for ghost, data in pairs(ActiveRigs) do
-		if ghost:HasTag("CleanUp") then self:HandleDeath(ghost, data) end
+		if ghost:HasTag("CleanUp") then
+			self:HandleDeath(ghost, data)
+		end
 	end
 
 	self:_ToggleDebug(Workspace:GetAttribute("NPC_Cull_Debug") == true)
 
+	-- Clean up visual rig when Ghost is removed from server
 	AI_Workspace.ChildRemoved:Connect(function(child)
 		if ActiveRigs[child] then
 			local data = ActiveRigs[child]
+			-- Unregister from the appropriate culling strategy
 			if data.SGC_ID then
 				unregisterFromGroup(child)
 			else
@@ -768,41 +796,51 @@ function HybridClientController:Start()
 		end
 	end)
 
+	-- Main render loop: 3-phase culling + visible updates
 	RunService.RenderStepped:Connect(function(dt)
 		debug.profilebegin("HybridClient_RenderLoop")
 		FrameCounter += 1
 		if not CurrentCamera then CurrentCamera = Workspace.CurrentCamera end
-		local camPos        = CurrentCamera and CurrentCamera.CFrame.Position or Vector3.zero
+		local camPos = CurrentCamera and CurrentCamera.CFrame.Position or Vector3.zero
 		local camLookVector = CurrentCamera and CurrentCamera.CFrame.LookVector or Vector3.zAxisUnit
 
+		-- Phase 1: Spatial group culling
 		debug.profilebegin("Phase1_GroupCull")
 		self:_UpdateGroupCulling(camPos)
 		debug.profileend()
 
+		-- Phase 2: Batched distance checking (ungrouped NPCs)
 		debug.profilebegin("Phase2_BatchCull")
 		self:_UpdateBatchCulling(camPos)
 		debug.profileend()
 
+		-- Phase 2.5: Staggered Unstaging
 		debug.profilebegin("Phase2.5_StaggeredUnstage")
 		if PendingCount > 0 then
 			local processed = 0
 			for ghost in pairs(PendingUncull) do
 				PendingUncull[ghost] = nil
 				PendingCount -= 1
+
 				local data = ActiveRigs[ghost]
 				if data then
 					data.IsCulled = false
-					if not data.HiddenByCulled then addToVisible(ghost) end
+					if data.RenderNPC ~= false then
+						addToVisible(ghost)
+					end
 				end
+
 				processed += 1
 				if processed >= GROUP_UNSTAGE_RATE then break end
 			end
 		end
 		debug.profileend()
 
+		-- Phase 3: Update all rigs (visibility + lerp + animation)
 		debug.profilebegin("Phase3_VisibleUpdate")
+		
 		local ClientFolder = getClientFolder()
-		local lerpAlpha    = math.clamp(dt / HYBRID_SMOOTHNESS, 0, 1)
+		-- lerpAlpha is now computed per-NPC inside the throttle block using passedTime
 		local updatedCount = 0
 		local skippedCount = 0
 
@@ -841,6 +879,11 @@ function HybridClientController:Start()
 					Data.TimeSinceLastUpdate = 0
 					updatedCount += 1
 
+					-- Compute lerpAlpha from passedTime (elapsed since last update), not single-frame dt.
+					-- This ensures the rig snaps the correct proportion toward the ghost regardless
+					-- of how many frames were skipped by the frame-skip throttle.
+					local lerpAlpha = math.clamp(passedTime / HYBRID_SMOOTHNESS, 0, 1)
+
 					self:UpdateAnimations(GhostPart, Data, velocity, ClientFolder)
 
 					if Data.Rig.Parent == StagingFolder then continue end
@@ -858,14 +901,16 @@ function HybridClientController:Start()
 				end
 			end
 		end
-		PerformanceStats.VisibleUpdateTime   = os.clock() - (os.clock() - 0) -- approximation
+		PerformanceStats.VisibleUpdateTime = os.clock() - (os.clock() - 0) -- approximation
 		PerformanceStats.VisibleUpdateChecks = updatedCount
-		PerformanceStats.BackfaceSkips       = skippedCount
+		PerformanceStats.BackfaceSkips = skippedCount
 		debug.profileend()
 
+		-- Phase 4: Debug Visuals
 		debug.profilebegin("Phase4_DebugVisuals")
 		self:_UpdateDebugVisuals()
 		debug.profileend()
+
 		debug.profileend()
 	end)
 end
