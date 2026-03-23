@@ -3,51 +3,56 @@ local AIConfig = {}
 
 local Settings = {
 	-- WorkerManager
-	MaxWorkers             = 15,
-	MaxAI                  = 100,
-	RebalanceInterval      = 5,
-	RebalanceThreshold     = 5,
+	-- WorkerManager Config
+	MaxWorkers             = 6,    -- Max number of parallel Actors to spawn for AI processing
+	MaxAI                  = 45,   -- Absolute limit on total NPCs across all workers
+	RebalanceInterval      = 5,     -- Seconds between worker load checks
+	RebalanceThreshold     = 5,     -- Minimum NPC difference required to trigger a rebalance move
 
-	-- HybridPathfollower
-	WaypointReachedThreshold = 0.75,
-	GroundcastInterval       = 0.1,
-	PathAgentRadius          = 0.6,
-	PathAgentHeight          = 1.5,
-	PathWaypointSpacing      = 1.2,
-	TweenBaseFPS             = 30,
-	TweenCulledFPS           = 10,
+	-- HybridPathfollower Config (Pathing & Tweens)
+	WaypointReachedThreshold = 0.75, -- Distance in studs to consider a waypoint "reached"
+	GroundcastInterval       = 0.1,  -- Raycast frequency for ground-snapping
+	PathAgentRadius          = 0.6,  -- NPC hit-box radius for path computation (NavigationMesh)
+	PathAgentHeight          = 1.5,  -- NPC hit-box height
+	PathWaypointSpacing      = 1.2,  -- Distance between generated waypoints
+	TweenBaseFPS             = 30,   -- Baseline FPS for smooth path transitions
+	TweenCulledFPS           = 2,    -- Heavily reduced FPS for culled/distant NPCs (Higher = smoother but costlier)
 
-	-- AIService intervals
-	MainInterval             = 0.5,
-	SecondaryInterval        = 1.5,
-	InUseMinTime             = 15,
-	InUseMaxTime             = 30,
+	-- AIService Lifeycle/In-Use Config
+	MainInterval             = 0.5,  -- High-priority update loop frequency
+	SecondaryInterval        = 1.5,  -- Low-priority update loop frequency (e.g., culling checks)
+	InUseMinTime             = 15,   -- Min seconds an NPC must stay "active" before cleanup
+	InUseMaxTime             = 30,   -- Max seconds before forced cleanup if unused
 
-	-- Worker
-	WorkerHz                 = 19.5,
+	-- Worker Internal Heartbeat
+	WorkerHz                 = 19.5, -- Target frequency for the parallel worker loop (Heartbeat)
 
-	-- Client (HybridClientController)
-	DefaultCullDistance      = 200,
-	BatchTargetSize          = 15,
-	BatchMinInterval         = 8,
-	GroupSampleSize          = 3,
-	GroupCheckInterval       = 25,
-	GroupMargin              = 25,
-	GroupEmaAlpha            = 0.25,
-	GroupCullCooldown        = 75,
-	GroupUnstageRate         = 5,
-	BackfaceDotThreshold     = -0.2,
-	BackfaceMinDistSq        = 400,
-	ThrottleDistNear         = 40,
-	ThrottleDistMid          = 65,
-	ThrottleBackfaceInterval = 15,
-	HybridSmoothness         = 0.14,
-	AnimationCullDistance    = 425,
-	AnimationUpdateInterval  = 0.01,
-	LoadScanInterval         = 1.5,
+	-- Client Culling (HybridClientController)
+	CullDistanceDefault      = 500, -- Maximum distance at Graphics Level 10 to see NPC rigs (scaled down by graphics level)
+	CullBatchTargetSize      = 15,   -- Max number of NPCs to check for culling per frame
+	CullBatchMinInterval     = 8,    -- Minimum frames between culling checks for the same NPC
+	CullGroupSampleSize      = 3,    -- Number of NPCs to sample per spatial group for group-culling logic
+	CullGroupCheckInterval   = 25,   -- Frames between group-wide distance checks
+	CullGroupMargin          = 75,   -- Buffer studs to prevent flickering at the cull boundary
+	CullGroupEmaAlpha        = 0.25, -- Smoothing factor for group distance (higher = faster response)
+	CullGroupCooldown        = 100,   -- Minimum frames between culling state changes for a group
+	CullGroupUnstageRate     = 3,    -- Max rigs per frame to "unstage" (move to workspace) to prevent spikes
+	CullBackfaceDotThreshold = -0.2, -- Dot product limit for back-face culling (hides NPCs behind camera)
+	CullBackfaceMinDistSq    = 400,  -- Minimum distance squared to SKIP back-face culling (don't cull very close units)
+
+	-- Client Update Throttling
+	ThrottleDistNear         = 30,   -- Distance for high-fidelity updates
+	ThrottleDistMid          = 45,   -- Distance for medium-fidelity updates
+	ThrottleBackfaceInterval = 15,   -- Update interval (frames) for NPCs strictly behind camera
+	HybridSmoothness         = 0.14, -- Lerp alpha for hybrid movement (lower = smoother, higher = snappier)
+
+	-- Legacy Client / Animation Config (AIController)
+	AnimCullDistance         = 1000, -- Distance beyond which non-Hybrid animations stop updating
+	AnimUpdateInterval       = 0.04, -- Seconds between animation state updates (Throttle: 0.04s ≈ 25 FPS)
+	AnimLoadScanInterval     = 1.5,  -- Seconds between workspace searches for new rigid models
 
 	-- Health System
-	AllowFriendlyFire        = false,
+	AllowFriendlyFire        = false, -- If true, FactionModule:IsFriendly checks return false for damage
 }
 
 function AIConfig:Get(key: string): any
