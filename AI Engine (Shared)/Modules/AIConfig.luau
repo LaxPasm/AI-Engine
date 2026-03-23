@@ -45,6 +45,7 @@ local Settings = {
 	CullRangeMultiplier      = 1.0,  -- Multiplier specifically for culling distances
 	FrameSkipRangeMultiplier = 1.0,  -- Multiplier specifically for frame skip distances
 	FrameSkipBaseDistance    = 50,   -- Distance at which max FPS (30) is maintained
+	FrameSkipMaxFPS         = 60,   -- Maximum FPS cap when extremely close (standard: 60)
 	FrameSkipMinFPS          = 5,    -- The minimum FPS cap at maximum distance
 	ThrottleBackfaceInterval = 15,   -- Update interval (frames) for NPCs strictly behind camera
 	HybridSmoothness         = 0.14, -- Lerp alpha for hybrid movement (lower = smoother, higher = snappier)

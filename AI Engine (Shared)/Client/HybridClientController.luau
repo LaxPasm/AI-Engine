@@ -71,6 +71,7 @@ local CULL_RANGE_MULTIPLIER      = AIConfig:Get("CullRangeMultiplier") or 1.0
 local FRAME_SKIP_RANGE_MULT      = AIConfig:Get("FrameSkipRangeMultiplier") or 1.0
 local FRAME_SKIP_BASE_DIST       = AIConfig:Get("FrameSkipBaseDistance") or 50
 local FRAME_SKIP_MIN_FPS         = AIConfig:Get("FrameSkipMinFPS") or 5
+local FRAME_SKIP_MAX_FPS         = AIConfig:Get("FrameSkipMaxFPS") or 60
 
 local THROTTLE_BACKFACE_INTERVAL = AIConfig:Get("ThrottleBackfaceInterval")
 
@@ -369,6 +370,36 @@ function HybridClientController:_UpdateDebugVisuals()
 			PerformanceStats.VisibleUpdateTime * 1000, PerformanceStats.VisibleUpdateChecks,
 			PerformanceStats.BackfaceSkips
 		))
+	end
+end
+
+function HybridClientController:_UpdateFrameDataVisuals(ghost, data, targetFPS, actualDist)
+	local gui = ghost:FindFirstChild("FrameDataGui")
+	if ghost:GetAttribute("ShowFrameData") == true then
+		if not gui then
+			gui = Instance.new("BillboardGui")
+			gui.Name = "FrameDataGui"
+			gui.Size = UDim2.fromOffset(200, 100)
+			gui.StudsOffset = Vector3.new(0, 5, 0)
+			gui.AlwaysOnTop = true
+			gui.MaxDistance = 150
+
+			local text = Instance.new("TextLabel")
+			text.Size = UDim2.fromScale(1, 1)
+			text.BackgroundTransparency = 1
+			text.TextColor3 = Color3.fromRGB(0, 255, 255)
+			text.TextStrokeTransparency = 0
+			text.TextSize = 12
+			text.Font = Enum.Font.RobotoMono
+			text.Parent = gui
+
+			gui.Parent = ghost
+		end
+		
+		gui.TextLabel.Text = string.format("Dist: %.1f\nTarget FPS: %.1f\nNext Upd: %.3fs", 
+			actualDist, targetFPS, math.max(0, (1/targetFPS) - (data.TimeSinceLastUpdate or 0)))
+	elseif gui then
+		gui:Destroy()
 	end
 end
 
@@ -865,11 +896,16 @@ function HybridClientController:KnitStart()
 
 				local actualDist = math.sqrt(distSq)
 				local scaledBaseDist = FRAME_SKIP_BASE_DIST * FRAME_SKIP_RANGE_MULT * CurrentQualityMultiplier
-				local targetFPS = 30
+				local targetFPS = FRAME_SKIP_MAX_FPS
 				if actualDist > scaledBaseDist then
 					targetFPS = targetFPS * (scaledBaseDist / actualDist)
 				end
 				targetFPS = math.max(FRAME_SKIP_MIN_FPS, targetFPS)
+
+				-- Update debug visuals if enabled
+				if FrameCounter % 2 == 0 then
+					self:_UpdateFrameDataVisuals(GhostPart, Data, targetFPS, actualDist)
+				end
 
 				local targetInterval = 1 / targetFPS
 				Data.TimeSinceLastUpdate = (Data.TimeSinceLastUpdate or 0) + dt
