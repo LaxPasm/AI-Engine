@@ -1,2 +1,0 @@
-local PathLibrary = {}
-return PathLibrary

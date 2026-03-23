@@ -1,0 +1,15 @@
+VERSION
+Client\AIController.luau
+Client\HybridClientController.luau
+Data\Worker.luau
+Modules\AIConfig.luau
+Modules\AIEventBus.luau
+Modules\FactionModule.luau
+Modules\HealthModule.luau
+Modules\HybridPathfollower.luau
+Modules\SimplePath.luau
+Modules\SpatialGrid.luau
+Modules\WorkerManager.luau
+Packages\GlobalBehavior.luau
+Packages\Behavior\ExampleNPC\PathLibrary.luau
+Packages\Behavior\ExampleNPC\Templates.luau
