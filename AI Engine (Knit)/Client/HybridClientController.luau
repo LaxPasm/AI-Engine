@@ -62,11 +62,15 @@ local GROUP_UNSTAGE_RATE   = AIConfig:Get("CullGroupUnstageRate")
 local BACKFACE_DOT_THRESHOLD = AIConfig:Get("CullBackfaceDotThreshold")
 local BACKFACE_MIN_DIST_SQ   = AIConfig:Get("CullBackfaceMinDistSq")
 
--- UPDATE THROTTLING SETTINGS
-local THROTTLE_DIST_NEAR    = AIConfig:Get("ThrottleDistNear")
-local THROTTLE_DIST_MID     = AIConfig:Get("ThrottleDistMid")
-local THROTTLE_DIST_NEAR_SQ = THROTTLE_DIST_NEAR * THROTTLE_DIST_NEAR
-local THROTTLE_DIST_MID_SQ  = THROTTLE_DIST_MID * THROTTLE_DIST_MID
+-- ============================================================
+-- GRAPHICS SETTINGS
+-- ============================================================
+local GRAPHICS_BASE_MULTIPLIER   = AIConfig:Get("GraphicsBaseMultiplier") or 1.0
+local CULL_RANGE_MULTIPLIER      = AIConfig:Get("CullRangeMultiplier") or 1.0
+local FRAME_SKIP_RANGE_MULT      = AIConfig:Get("FrameSkipRangeMultiplier") or 1.0
+local FRAME_SKIP_BASE_DIST       = AIConfig:Get("FrameSkipBaseDistance") or 50
+local FRAME_SKIP_MIN_FPS         = AIConfig:Get("FrameSkipMinFPS") or 5
+
 local THROTTLE_BACKFACE_INTERVAL = AIConfig:Get("ThrottleBackfaceInterval")
 
 local UserGameSettings = UserSettings():GetService("UserGameSettings")
@@ -74,11 +78,11 @@ local CurrentQualityMultiplier  = 1
 
 local function UpdateQualityMultiplier()
 	local quality = UserGameSettings.SavedQualityLevel.Value
-	if quality == 0 then
-		CurrentQualityMultiplier = 1
-	else
-		CurrentQualityMultiplier = 0.3 + (0.7 * (quality - 1) / 9)
+	local baseMult = 1
+	if quality ~= 0 then
+		baseMult = 0.3 + (0.7 * (quality - 1) / 9)
 	end
+	CurrentQualityMultiplier = baseMult * GRAPHICS_BASE_MULTIPLIER
 end
 UpdateQualityMultiplier()
 UserGameSettings:GetPropertyChangedSignal("SavedQualityLevel"):Connect(UpdateQualityMultiplier)
@@ -132,7 +136,7 @@ local GroupCursor          = 0
 local PendingUncull        = {}
 local PendingCount         = 0
 
-local Registries           = { Near = {}, Mid = {}, Far = {} }
+local VisibleRigs          = {}
 local VisibleRegistryIndex = {}
 
 local StagingFolder = Instance.new("Folder")
@@ -156,30 +160,11 @@ local function addToVisible(ghost)
 	local data = ActiveRigs[ghost]
 	if not data then return end
 
-	local sqDist = data.LastSqDist or 0
-	local multSq = CurrentQualityMultiplier * CurrentQualityMultiplier
-	local bucket = "Far"
-	if sqDist < THROTTLE_DIST_NEAR_SQ * multSq then
-		bucket = "Near"
-	elseif sqDist < THROTTLE_DIST_MID_SQ * multSq then
-		bucket = "Mid"
-	end
-
 	local current = VisibleRegistryIndex[ghost]
-	if current then
-		if current.bucket == bucket then return end
-		local oldRegistry = Registries[current.bucket]
-		local last = #oldRegistry
-		if current.index ~= last then
-			oldRegistry[current.index] = oldRegistry[last]
-			VisibleRegistryIndex[oldRegistry[current.index]].index = current.index
-		end
-		oldRegistry[last] = nil
-	end
+	if current then return end
 
-	local newRegistry = Registries[bucket]
-	table.insert(newRegistry, ghost)
-	VisibleRegistryIndex[ghost] = { bucket = bucket, index = #newRegistry }
+	table.insert(VisibleRigs, ghost)
+	VisibleRegistryIndex[ghost] = #VisibleRigs
 
 	if data.Rig then
 		data.Rig.Parent = getClientFolder()
@@ -190,13 +175,12 @@ local function removeFromVisible(ghost)
 	local current = VisibleRegistryIndex[ghost]
 	if not current then return end
 
-	local registry = Registries[current.bucket]
-	local last = #registry
-	if current.index ~= last then
-		registry[current.index] = registry[last]
-		VisibleRegistryIndex[registry[current.index]].index = current.index
+	local last = #VisibleRigs
+	if current ~= last then
+		VisibleRigs[current] = VisibleRigs[last]
+		VisibleRegistryIndex[VisibleRigs[current]] = current
 	end
-	registry[last] = nil
+	VisibleRigs[last] = nil
 	VisibleRegistryIndex[ghost] = nil
 
 	local data = ActiveRigs[ghost]
@@ -428,7 +412,7 @@ function HybridClientController:_UpdateGroupCulling(camPos)
 		end
 	end
 
-	local cullDist = group.CullDistance * CurrentQualityMultiplier
+	local cullDist = group.CullDistance * CULL_RANGE_MULTIPLIER * CurrentQualityMultiplier
 	local farSq    = (cullDist + GROUP_MARGIN) * (cullDist + GROUP_MARGIN)
 	local nearSq   = math.max(0, (cullDist - GROUP_MARGIN) * (cullDist - GROUP_MARGIN))
 	local cooldownExpired = (FrameCounter - group.LastStateChangeFrame) >= GROUP_CULL_COOLDOWN
@@ -483,7 +467,8 @@ function HybridClientController:_UpdateBatchCulling(camPos)
 		if not data or not data.Rig then continue end
 
 		local cullDistSq = data.CullDistanceSq or DEFAULT_CULL_DISTANCE_SQ
-		cullDistSq = cullDistSq * CurrentQualityMultiplier * CurrentQualityMultiplier
+		local mult = CULL_RANGE_MULTIPLIER * CurrentQualityMultiplier
+		cullDistSq = cullDistSq * mult * mult
 		local offset  = ghost.Position - camPos
 		local sqDist  = offset:Dot(offset)
 		local wasCulled = data.IsCulled
@@ -821,9 +806,7 @@ function HybridClientController:Start()
 		local updatedCount = 0
 		local skippedCount = 0
 
-		local bucketsToUpdate = {Registries.Near}
-		if FrameCounter % 2 == 0 then table.insert(bucketsToUpdate, Registries.Mid) end
-		if FrameCounter % 4 == 0 then table.insert(bucketsToUpdate, Registries.Far) end
+		local bucketsToUpdate = {VisibleRigs}
 
 		for _, currentBucket in ipairs(bucketsToUpdate) do
 			for i, GhostPart in ipairs(currentBucket) do
@@ -842,22 +825,37 @@ function HybridClientController:Start()
 					end
 				end
 
-				self:UpdateAnimations(GhostPart, Data, velocity, ClientFolder)
-
-				if Data.Rig.Parent == StagingFolder then continue end
-
-				updatedCount += 1
-
-				local currentPivot  = Data.Rig:GetPivot()
-				local predictedCFrame = currentPivot + (velocity * dt)
-				local targetCFrame
-				if Data.Initialized then
-					targetCFrame   = GhostPart.CFrame
-					Data.Initialized = nil
-				else
-					targetCFrame = predictedCFrame:Lerp(GhostPart.CFrame, lerpAlpha)
+				local actualDist = math.sqrt(distSq)
+				local scaledBaseDist = FRAME_SKIP_BASE_DIST * FRAME_SKIP_RANGE_MULT * CurrentQualityMultiplier
+				local targetFPS = 30
+				if actualDist > scaledBaseDist then
+					targetFPS = targetFPS * (scaledBaseDist / actualDist)
 				end
-				Data.Rig:PivotTo(targetCFrame)
+				targetFPS = math.max(FRAME_SKIP_MIN_FPS, targetFPS)
+
+				local targetInterval = 1 / targetFPS
+				Data.TimeSinceLastUpdate = (Data.TimeSinceLastUpdate or 0) + dt
+				
+				if Data.TimeSinceLastUpdate >= targetInterval then
+					local passedTime = Data.TimeSinceLastUpdate
+					Data.TimeSinceLastUpdate = 0
+					updatedCount += 1
+
+					self:UpdateAnimations(GhostPart, Data, velocity, ClientFolder)
+
+					if Data.Rig.Parent == StagingFolder then continue end
+
+					local currentPivot  = Data.Rig:GetPivot()
+					local predictedCFrame = currentPivot + (velocity * passedTime)
+					local targetCFrame
+					if Data.Initialized then
+						targetCFrame   = GhostPart.CFrame
+						Data.Initialized = nil
+					else
+						targetCFrame = predictedCFrame:Lerp(GhostPart.CFrame, lerpAlpha)
+					end
+					Data.Rig:PivotTo(targetCFrame)
+				end
 			end
 		end
 		PerformanceStats.VisibleUpdateTime   = os.clock() - (os.clock() - 0) -- approximation
