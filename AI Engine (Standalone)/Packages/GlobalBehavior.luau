@@ -9,9 +9,17 @@ local Modules = AI_Directory:WaitForChild("Modules")
 local PathingAPI = require(Modules:WaitForChild("SimplePath"))
 local FactionModule = require(Modules:WaitForChild("FactionModule"))
 local HealthModule = require(Modules:WaitForChild("HealthModule"))
-local SpatialGrid = require(Modules:WaitForChild("SpatialGrid"))
 
 local BehaviorModule = {}
+
+local function GetEntityPosition(entity: Instance): Vector3?
+	if entity:IsA("Model") then
+		return entity.PrimaryPart and entity.PrimaryPart.Position
+	elseif entity:IsA("BasePart") then
+		return entity.Position
+	end
+	return nil
+end
 
 local RandomSeed = Random.new()
 
@@ -38,50 +46,55 @@ function BehaviorModule:ComprehendTarget(NPC:Model,Target:Model,Data:{})
 	end
 end
 
-function BehaviorModule:AlertRegion(NPC:Model,Enemy:Model,Radius:number,Ignores:{},TagName:string?)
+function BehaviorModule:AlertRegion(NPC:Instance, Enemy:Instance, Radius:number, Ignores:{}, TagName:string?)
 	debug.setmemorycategory("SwarmMemory1")
-	if NPC and NPC.PrimaryPart and Radius and workspace:FindFirstChild("AI_Workspace") then
+	local NPCPos = GetEntityPosition(NPC)
+	if NPCPos and Radius and workspace:FindFirstChild("AI_Workspace") then
 		if not Ignores then
 			Ignores = {}
 		end
 		
 		local tag = TagName or "AI"
-		local Targets = {}
+		local Targets = nil
 		
-		local ActiveEntities
-		if tag == "AI" then
-			ActiveEntities = SpatialGrid:QueryRadius(NPC.PrimaryPart.Position, Radius)
-		else
-			ActiveEntities = CollectionService:GetTagged(tag)
-		end
+		local ActiveEntities = CollectionService:GetTagged(tag)
 		
-		for _,Target:Model in ipairs(ActiveEntities) do
-			local Continue = true
+		if #ActiveEntities < 50 then
+			Targets = {}
 			
-			if Target == NPC then
-				continue
-			end
-			
-			for i,v in ipairs(Ignores) do
-				if Target:HasTag(v) then
-					Continue = false
-					break
+			for _,Target:Model in ipairs(ActiveEntities) do
+				local Continue = true
+				
+				if Target == NPC then
+					continue
 				end
-			end
-			
-			if Continue then
-				if Target.PrimaryPart then
-					-- Faction Hostility Check
-					if not FactionModule:IsHostile(NPC, Target) then
-						continue
+				
+				for i,v in ipairs(Ignores) do
+					if Target:HasTag(v) then
+						Continue = false
+						break
 					end
+				end
+				
+				if Continue then
+					if Target.PrimaryPart then
+						-- Faction Hostility Check
+						if not FactionModule:IsHostile(NPC, Target) then
+							continue
+						end
 
-					local Root = Target.PrimaryPart
-					local Magnitude = math.abs((Root.Position-NPC.PrimaryPart.Position).Magnitude)
-					
-					if Magnitude <= Radius then
-						table.insert(Targets,Target)
+						local TargetPos = GetEntityPosition(Target)
+						
+						if TargetPos then
+							local Magnitude = (TargetPos - NPCPos).Magnitude
+							
+							if Magnitude <= Radius then
+								table.insert(Targets,Target)
+							end
+						end
 					end
+				else
+					continue
 				end
 			end
 		end
@@ -103,21 +116,14 @@ function BehaviorModule:GenerateSerial()
 	return NewSerial
 end
 
-function BehaviorModule:ReturnTargetsInRange(NPC:Model,Range:number,Ignores:{},TargetTags:{},OrderedList:boolean)
-	if NPC and NPC.PrimaryPart and Range and TargetTags then
+function BehaviorModule:ReturnTargetsInRange(NPC:Instance, Range:number, Ignores:{}, TargetTags:{}, Ordered:boolean)
+	if NPC and Range and TargetTags then
 		local Targets = {}
 		local Ordered = {}
 		local Final = {}
 
-		for _,v:string in ipairs(TargetTags) do
-			local Items
-			if v == "AI" then
-				Items = SpatialGrid:QueryRadius(NPC.PrimaryPart.Position, Range)
-			else
-				Items = CollectionService:GetTagged(v)
-			end
-			
-			for _, Item in ipairs(Items) do
+		for _,v:PVInstance in ipairs(TargetTags) do
+			for _, Item in ipairs(CollectionService:GetTagged(v)) do
 				local Insert = true
 
 				for _, Ignore in ipairs(Ignores) do
@@ -126,7 +132,7 @@ function BehaviorModule:ReturnTargetsInRange(NPC:Model,Range:number,Ignores:{},T
 					end
 				end
 
-				if Insert and Item:IsDescendantOf(workspace) and Item:IsA("Model") then
+				if Insert and Item:IsDescendantOf(workspace) and (Item:IsA("Model") or Item:IsA("BasePart")) then
 					-- Faction Hostility Check
 					if FactionModule:IsHostile(NPC, Item) then
 						table.insert(Targets,Item)
@@ -136,11 +142,12 @@ function BehaviorModule:ReturnTargetsInRange(NPC:Model,Range:number,Ignores:{},T
 		end
 
 		if #Targets > 0 then
-			for _, PossibleTarget:Model in ipairs(Targets) do
-				if PossibleTarget.PrimaryPart and NPC.PrimaryPart then
-					local Root = PossibleTarget.PrimaryPart
-					local Vector = (NPC.PrimaryPart.Position-Root.Position)
-					local Magnitude = math.abs(Vector.Magnitude)
+			for _, PossibleTarget:Instance in ipairs(Targets) do
+				local TargetPos = GetEntityPosition(PossibleTarget)
+				local NPCPos = GetEntityPosition(NPC)
+
+				if TargetPos and NPCPos then
+					local Magnitude = (NPCPos - TargetPos).Magnitude
 
 					if Magnitude <= Range then
 						local Relationship = FactionModule:GetEntityRelationship(NPC, PossibleTarget)
@@ -253,21 +260,25 @@ function BehaviorModule:InLOS(Sender:Model,StartPosition:Vector3,Target:Model,Ra
 	end
 end
 
-function BehaviorModule:IsInFOV(Sender:Model, FOV:number, Target:Model, Debug:boolean)
+function BehaviorModule:IsInFOV(Sender:Instance, FOV:number, Target:Instance, Debug:boolean)
 	if Sender and FOV and Target then
-		local SenderRoot = Sender.PrimaryPart
-		local TargetRoot = Target:IsA("Model") and Target.PrimaryPart or Target
+		local SenderPos = GetEntityPosition(Sender)
+		local TargetPos = GetEntityPosition(Target)
 
-		if not SenderRoot or not TargetRoot or typeof(FOV) ~= "number" then
+		if not SenderPos or not TargetPos or typeof(FOV) ~= "number" then
 			return false
 		end
+		
+		-- LookVector requires a CFrame, which we can get from Model:GetPivot() or Part.CFrame
+		local SenderCF = if Sender:IsA("Model") then Sender:GetPivot() else (Sender:IsA("BasePart") and Sender.CFrame)
+		if not SenderCF then return false end
 
 		if FOV >= 360 then
 			return true
 		end
 
-		local Unit = (TargetRoot.Position - SenderRoot.Position).Unit
-		local LookVector = SenderRoot.CFrame.LookVector
+		local Unit = (TargetPos - SenderPos).Unit
+		local LookVector = SenderCF.LookVector
 		local DotProduct = Unit:Dot(LookVector)
 
 		if DotProduct then
@@ -327,8 +338,9 @@ function BehaviorModule:DebugFOV(SenderRoot, FOV, inFOV)
 
 	-- Position and orient the parts
 	local distance = FOV * 1.5 / 2
-	PartLeft.CFrame = SenderRoot.CFrame * LeftAngle * CFrame.new(0, 0, -distance)
-	PartRight.CFrame = SenderRoot.CFrame * RightAngle * CFrame.new(0, 0, -distance)
+	local SenderCF = if SenderRoot:IsA("Model") then SenderRoot:GetPivot() else SenderRoot.CFrame
+	PartLeft.CFrame = SenderCF * LeftAngle * CFrame.new(0, 0, -distance)
+	PartRight.CFrame = SenderCF * RightAngle * CFrame.new(0, 0, -distance)
 end
 
 function BehaviorModule:DealDamage(attacker: Instance, target: Model, amount: number)
