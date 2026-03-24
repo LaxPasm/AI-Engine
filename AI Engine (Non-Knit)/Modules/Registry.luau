@@ -49,7 +49,7 @@ function Registry:SpawnAI(Character:Model, Position:Vector3, TruePosition:boolea
 			NPC:AddTag("AutoShoot")
 			
 			npcTrove:Add(NPC:GetAttributeChangedSignal("Health"):Connect(function()
-				if NPC:GetAttribute("Health") <= 0 and not NPC:HasTag("CleanUp") then
+				if NPC:GetAttribute("Health") <= 0 and not NPC:HasTag("Despawning") then
 					NPC:AddTag("CleanUp")
 					
 					local WorkerName = NPC:GetAttribute("Worker")
@@ -60,6 +60,8 @@ function Registry:SpawnAI(Character:Model, Position:Vector3, TruePosition:boolea
 					end
 					
 					task.defer(function()
+						local AIEventBus = require(Modules:WaitForChild("AIEventBus"))
+						AIEventBus.NPCDespawned:Fire(NPC, "Despawned")
 						Registry:DespawnAI(NPC)
 					end)
 				end
@@ -73,7 +75,7 @@ function Registry:SpawnAI(Character:Model, Position:Vector3, TruePosition:boolea
 							
 			if Humanoid then -- Humanoid Connections
 				npcTrove:Add(Humanoid.HealthChanged:Connect(function(Health:number)
-					if Health <= 0 and not NPC:HasTag("CleanUp") then -- Dead
+					if Health <= 0 and not NPC:HasTag("Despawning") then -- Dead
 						NPC:AddTag("CleanUp")
 						
 						local WorkerName = NPC:GetAttribute("Worker")
@@ -84,6 +86,8 @@ function Registry:SpawnAI(Character:Model, Position:Vector3, TruePosition:boolea
 						end
 						
 						task.defer(function()
+							local AIEventBus = require(Modules:WaitForChild("AIEventBus"))
+							AIEventBus.NPCDespawned:Fire(NPC, "Despawned")
 							Registry:DespawnAI(NPC)
 						end)
 					end

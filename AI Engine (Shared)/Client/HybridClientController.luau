@@ -29,6 +29,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService        = game:GetService("RunService")
 local Workspace         = game:GetService("Workspace")
 local CollectionService = game:GetService("CollectionService")
+local TweenService      = game:GetService("TweenService")
 
 local Packages = ReplicatedStorage:WaitForChild("Packages")
 local Knit = require(Packages:WaitForChild("Knit"))
@@ -730,17 +731,47 @@ function HybridClientController:HandleDeath(GhostPart, Data)
 
 	-- Stop any playing animation
 	if Data.CurrentTrack then
-		Data.CurrentTrack:Stop(0)
+		Data.CurrentTrack:Stop(0.1) -- Smooth stop
 		Data.CurrentTrack = nil
 	end
 
-	-- Immediately hide the rig from the visible registry.
-	-- The server will destroy the ghost part nearly instantly (task.defer),
-	-- which fires ChildRemoved and triggers the Trove to fully destroy the rig.
-	removeFromVisible(GhostPart)
-
+	-- Implementation of Fade-out
 	if Data.Rig then
-		Data.Rig.Parent = StagingFolder
+		local fadeTime = 1.8
+		local tweenInfo = TweenInfo.new(fadeTime, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+		
+		for _, desc in ipairs(Data.Rig:GetDescendants()) do
+			if desc:IsA("BasePart") then
+				TweenService:Create(desc, tweenInfo, {Transparency = 1}):Play()
+			elseif desc:IsA("Decal") or desc:IsA("Texture") then
+				TweenService:Create(desc, tweenInfo, {Transparency = 1}):Play()
+			end
+		end
+		
+		-- Explicitly handle any UI (nametags)
+		local nametag = Data.Rig:FindFirstChild("Name")
+		if nametag then
+			local label = nametag:FindFirstChildOfClass("TextLabel")
+			if label then
+				TweenService:Create(label, tweenInfo, {TextTransparency = 1, TextStrokeTransparency = 1}):Play()
+			end
+		end
+
+		task.delay(fadeTime + 0.1, function()
+			-- Immediately hide the rig from the visible registry after fade.
+			removeFromVisible(GhostPart)
+			
+			-- Safety: The ghost might have been removed from the server already, 
+			-- which triggers the Trove to destroy our Rig instance.
+			if Data.Rig and Data.Rig.Parent then
+				pcall(function()
+					Data.Rig.Parent = StagingFolder
+				end)
+			end
+		end)
+	else
+		-- Fallback if no rig, just remove from visible
+		removeFromVisible(GhostPart)
 	end
 end
 

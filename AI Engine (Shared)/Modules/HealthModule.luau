@@ -5,7 +5,7 @@ local Modules = AI_Directory:WaitForChild("Modules")
 
 local AIEventBus = require(Modules:WaitForChild("AIEventBus"))
 local FactionModule = require(Modules:WaitForChild("FactionModule"))
-local AIConfig = require(Modules:WaitForChild("AIConfig"))
+local AIConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("AIConfig"))
 
 local HealthModule = {}
 
@@ -60,9 +60,12 @@ function HealthModule:Kill(npc: Model, reason: string?, killer: Instance?)
 
 	npc:SetAttribute("Health", 0)
 	npc:SetAttribute("Dead", true)
-	CollectionService:AddTag(npc, "CleanUp")
 	
+	-- We fire NPCDied FIRST so listeners can react to the state change before the tag
+	-- possibly blocks further processing in some systems.
 	AIEventBus.NPCDied:Fire(npc, reason or "Unknown", killer)
+	
+	CollectionService:AddTag(npc, "CleanUp")
 end
 
 function HealthModule:SetInvincible(npc: Model, invincible: boolean)
