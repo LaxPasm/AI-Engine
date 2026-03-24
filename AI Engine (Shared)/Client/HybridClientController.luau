@@ -949,10 +949,10 @@ function HybridClientController:KnitStart()
 				end
 				targetFPS = math.max(FRAME_SKIP_MIN_FPS, targetFPS)
 
-				-- Performance Budget (First-Come-First-Serve)
-				local budget60 = AIConfig:Get("BudgetMax60FPS")
-				local budget30 = AIConfig:Get("BudgetMax30FPS")
-				local budget15 = AIConfig:Get("BudgetMax15FPS")
+				-- Performance Budget (First-Come-First-Serve) scaled by Graphics Quality
+				local budget60 = AIConfig:Get("BudgetMax60FPS") * CurrentQualityMultiplier
+				local budget30 = AIConfig:Get("BudgetMax30FPS") * CurrentQualityMultiplier
+				local budget15 = AIConfig:Get("BudgetMax15FPS") * CurrentQualityMultiplier
 
 				local budgetCap = FRAME_SKIP_MAX_FPS
 				if i > budget60 then

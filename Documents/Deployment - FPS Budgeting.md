@@ -29,7 +29,12 @@ In `AIConfig.luau`, you can now fine-tune the high-density FPS buckets:
 | `BudgetMax30FPS` | 50 | Next 50 NPCs allowed at 30 FPS (slots 21-70). |
 | `BudgetMax15FPS` | 100 | Next 100 NPCs allowed at 15 FPS (slots 71-170). |
 
-*Note: Any NPCs beyond slot 170 will be capped at `FrameSkipMinFPS` (default 5).*
+## 🌟 Intelligent Scaling (Roblox Graphics Quality)
+To ensure the best experience on low-end devices while leveraging the power of high-end PCs, the FPS budgets now **automatically scale** based on the user's Roblox Saved Quality Level:
+- **Graphics Level 1:** Budgets are scaled down to ~30% (e.g., 6 NPCs at 60 FPS).
+- **Graphics Level 10:** Budgets are at their full 100% capacity.
+
+This behavior is baked directly into the `HybridClientController` and requires no additional configuration.
 
 ## Post-Deployment Verification
 1. Open your game in Studio.
