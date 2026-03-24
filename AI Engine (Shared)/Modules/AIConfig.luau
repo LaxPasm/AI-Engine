@@ -57,6 +57,11 @@ local Settings = ProxyTable({
 	BudgetMax30FPS           = 50,   -- Max number of NPCs allowed at 30 FPS (after BudgetMax60FPS)
 	BudgetMax15FPS           = 100,  -- Max number of NPCs allowed at 15 FPS (after BudgetMax30FPS)
 
+	-- Legacy Client / Animation Config (AIController)
+	AnimCullDistance         = 1000, -- Distance beyond which non-Hybrid animations stop updating
+	AnimUpdateInterval       = 0.04, -- Seconds between animation state updates (Throttle: 0.04s ≈ 25 FPS)
+	AnimLoadScanInterval     = 1.5,  -- Seconds between workspace searches for new rigid models
+
 	-- Health System
 	AllowFriendlyFire        = false, -- If true, FactionModule:IsFriendly checks return false for damage
 })
