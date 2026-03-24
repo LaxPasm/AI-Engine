@@ -30,6 +30,7 @@ local Settings = ProxyTable({
 	WorkerHz                 = 19.5, -- Target frequency for the parallel worker loop (Heartbeat)
 
 	-- Client Culling (HybridClientController)
+	MaxClientWorkers         = 4,    -- Max number of parallel Actors to spawn for AI Client processing
 	CullDistanceDefault      = 500, -- Maximum distance at Graphics Level 10 to see NPC rigs (scaled down by graphics level)
 	CullBatchTargetSize      = 15,   -- Max number of NPCs to check for culling per frame
 	CullBatchMinInterval     = 8,    -- Minimum frames between culling checks for the same NPC
