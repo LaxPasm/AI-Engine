@@ -1,7 +1,9 @@
---!strict
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ProxyTable = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("ProxyTable"))
+
 local AIConfig = {}
 
-local Settings = {
+local Settings = ProxyTable({
 	-- WorkerManager
 	-- WorkerManager Config
 	MaxWorkers             = 6,    -- Max number of parallel Actors to spawn for AI processing
@@ -50,14 +52,14 @@ local Settings = {
 	ThrottleBackfaceInterval = 15,   -- Update interval (frames) for NPCs strictly behind camera
 	HybridSmoothness         = 0.14, -- Lerp alpha for hybrid movement (lower = smoother, higher = snappier)
 
-	-- Legacy Client / Animation Config (AIController)
-	AnimCullDistance         = 1000, -- Distance beyond which non-Hybrid animations stop updating
-	AnimUpdateInterval       = 0.04, -- Seconds between animation state updates (Throttle: 0.04s ≈ 25 FPS)
-	AnimLoadScanInterval     = 1.5,  -- Seconds between workspace searches for new rigid models
+	-- Performance FPS Budget (First-Come-First-Serve)
+	BudgetMax60FPS           = 20,   -- Max number of NPCs allowed at 60 FPS
+	BudgetMax30FPS           = 50,   -- Max number of NPCs allowed at 30 FPS (after BudgetMax60FPS)
+	BudgetMax15FPS           = 100,  -- Max number of NPCs allowed at 15 FPS (after BudgetMax30FPS)
 
 	-- Health System
 	AllowFriendlyFire        = false, -- If true, FactionModule:IsFriendly checks return false for damage
-}
+})
 
 function AIConfig:Get(key: string): any
 	local val = Settings[key]

@@ -949,6 +949,23 @@ function HybridClientController:KnitStart()
 				end
 				targetFPS = math.max(FRAME_SKIP_MIN_FPS, targetFPS)
 
+				-- Performance Budget (First-Come-First-Serve)
+				local budget60 = AIConfig:Get("BudgetMax60FPS") or 20
+				local budget30 = AIConfig:Get("BudgetMax30FPS") or 50
+				local budget15 = AIConfig:Get("BudgetMax15FPS") or 100
+
+				local budgetCap = FRAME_SKIP_MAX_FPS
+				if i > budget60 then
+					budgetCap = 30
+					if i > (budget60 + budget30) then
+						budgetCap = 15
+						if i > (budget60 + budget30 + budget15) then
+							budgetCap = FRAME_SKIP_MIN_FPS
+						end
+					end
+				end
+				targetFPS = math.min(targetFPS, budgetCap)
+
 				-- Update debug visuals if enabled
 				if FrameCounter % 2 == 0 then
 					self:_UpdateFrameDataVisuals(GhostPart, Data, targetFPS, actualDist)
