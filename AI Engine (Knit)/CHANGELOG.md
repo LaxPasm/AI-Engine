@@ -1,6 +1,14 @@
 # Changelog
 All notable changes to the AI Engine (Knit) will be documented in this file.
 
+## [3.0.0] - 2026-03-24
+### Added
+- **V3 Client Multithreading:** Completely refactored the client-side rendering pipeline to use Parallel Luau Actors.
+- **ClientWorkerManager:** New orchestration layer for distributing NPC workloads across multiple CPU threads.
+- **Parallel Animation & Math:** NPC movement prediction, animation state selection, and distance-based culling calculation now run in background threads.
+- **Load Balancing:** NPCs are automatically assigned to the least-loaded ClientWorker Actor to ensure optimal core utilization.
+- Added `MaxClientWorkers` configuration setting to `AIConfig`.
+
 ## [1.1.0] - 2026-03-24
 ### Added
 - Implemented **First-Come-First-Serve (FCFS)** FPS budgeting for NPCs to prevent high-density performance spikes.
