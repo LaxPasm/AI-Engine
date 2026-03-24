@@ -653,10 +653,13 @@ function HybridClientController:MountRig(GhostPart: BasePart)
 				WalkSpeed       = GhostPart:GetAttribute("WalkSpeed") or 16,
 				MovementState   = GhostPart:GetAttribute("MovementState") or "Idle",
 				LastSqDist      = 0,
+				RenderNPC       = GhostPart:GetAttribute("RenderNPC"),
 			}
 			ActiveRigs[GhostPart] = data
 
-			if GhostPart:GetAttribute("NoCulling") == true then
+			if data.RenderNPC == false then
+				-- Stay staged (hidden)
+			elseif GhostPart:GetAttribute("NoCulling") == true then
 				data.IsCulled = false
 				addToVisible(GhostPart)
 			elseif sgcId then
@@ -693,6 +696,22 @@ function HybridClientController:MountRig(GhostPart: BasePart)
 				local d = ActiveRigs[GhostPart]
 				if d then d.MovementState = GhostPart:GetAttribute("MovementState") or "Idle" end
 			end)
+
+			rigTrove:Connect(GhostPart:GetAttributeChangedSignal("RenderNPC"), function()
+				local d = ActiveRigs[GhostPart]
+				if not d then return end
+				local render = GhostPart:GetAttribute("RenderNPC")
+				d.RenderNPC = render
+				if render ~= false then
+					-- If it's time to show it, check culling and show if applicable
+					if not d.IsCulled and not d.HiddenByCulled then
+						addToVisible(GhostPart)
+					end
+				else
+					-- Explicitly hide
+					removeFromVisible(GhostPart)
+				end
+			end)
 		end)
 
 		if not success then
@@ -709,29 +728,20 @@ function HybridClientController:HandleDeath(GhostPart, Data)
 	if Data.IsDead then return end
 	Data.IsDead = true
 
-	if Data.CurrentTrack then Data.CurrentTrack:Stop(0.2) end
-	local deathTrack = Data.Tracks["Death"]
-	if deathTrack then
-		deathTrack:Play(0.2)
-		deathTrack.Stopped:Once(function() deathTrack:AdjustSpeed(0) end)
+	-- Stop any playing animation
+	if Data.CurrentTrack then
+		Data.CurrentTrack:Stop(0)
+		Data.CurrentTrack = nil
 	end
 
-	task.delay(3, function()
-		if not Data.Rig then return end
-		local startTime = os.clock()
-		local duration  = 2
-		while os.clock() - startTime < duration do
-			local alpha = (os.clock() - startTime) / duration
-			for _, part in ipairs(Data.Rig:GetDescendants()) do
-				if part:IsA("BasePart") then
-					part.Transparency = 0.5 + (0.5 * alpha)
-				elseif part:IsA("Decal") then
-					part.Transparency = alpha
-				end
-			end
-			task.wait()
-		end
-	end)
+	-- Immediately hide the rig from the visible registry.
+	-- The server will destroy the ghost part nearly instantly (task.defer),
+	-- which fires ChildRemoved and triggers the Trove to fully destroy the rig.
+	removeFromVisible(GhostPart)
+
+	if Data.Rig then
+		Data.Rig.Parent = StagingFolder
+	end
 end
 
 -- ============================================================
