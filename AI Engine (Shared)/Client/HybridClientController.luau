@@ -170,6 +170,12 @@ local function addToVisible(ghost)
 	local data = ActiveRigs[ghost]
 	if not data then return end
 
+	-- Visibility Gate: If RenderNPC is explicitly false, stay staged (hidden)
+	-- in ReplicatedStorage even if unculled by distance/strategy.
+	if data.RenderNPC == false then
+		return
+	end
+
 	local current = VisibleRegistryIndex[ghost]
 	if current then return end
 
