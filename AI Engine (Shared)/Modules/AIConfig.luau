@@ -42,7 +42,7 @@ local Settings = ProxyTable({
 	CullGroupUnstageRate     = 3,    -- Max rigs per frame to "unstage" (move to workspace) to prevent spikes
 	CullBackfaceDotThreshold = -0.2, -- Dot product limit for back-face culling (hides NPCs behind camera)
 	CullBackfaceMinDistSq    = 400,  -- Minimum distance squared to SKIP back-face culling (don't cull very close units)
-
+	
 	-- Client Update Throttling & Graphics
 	GraphicsBaseMultiplier   = 1.0,  -- Base multiplier applied to all graphics distance calculations
 	CullRangeMultiplier      = 1.0,  -- Multiplier specifically for culling distances
@@ -52,12 +52,12 @@ local Settings = ProxyTable({
 	FrameSkipMinFPS          = 5,    -- The minimum FPS cap at maximum distance
 	ThrottleBackfaceInterval = 15,   -- Update interval (frames) for NPCs strictly behind camera
 	HybridSmoothness         = 0.14, -- Lerp alpha for hybrid movement (lower = smoother, higher = snappier)
-
+	
 	-- Performance FPS Budget (First-Come-First-Serve)
 	BudgetMax60FPS           = 20,   -- Max number of NPCs allowed at 60 FPS
 	BudgetMax30FPS           = 50,   -- Max number of NPCs allowed at 30 FPS (after BudgetMax60FPS)
 	BudgetMax15FPS           = 100,  -- Max number of NPCs allowed at 15 FPS (after BudgetMax30FPS)
-
+	
 	-- Legacy Client / Animation Config (AIController)
 	AnimCullDistance         = 1000, -- Distance beyond which non-Hybrid animations stop updating
 	AnimUpdateInterval       = 0.04, -- Seconds between animation state updates (Throttle: 0.04s ≈ 25 FPS)
@@ -89,3 +89,4 @@ function AIConfig:GetAll(): {[string]: any}
 end
 
 return AIConfig
+

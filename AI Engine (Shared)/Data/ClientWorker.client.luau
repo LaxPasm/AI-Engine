@@ -4,13 +4,12 @@ local Workspace         = game:GetService("Workspace")
 local CollectionService = game:GetService("CollectionService")
 local TweenService      = game:GetService("TweenService")
 local Players           = game:GetService("Players")
+local ST_Registry       = game:GetService("SharedTableRegistry")
 
 local Packages = ReplicatedStorage:WaitForChild("Packages")
 local Trove = require(Packages:WaitForChild("Trove"))
 
-local Shared = script.Parent.Parent
-local Modules = Shared:WaitForChild("Modules")
-local AIConfig = require(Modules:WaitForChild("AIConfig"))
+local AIConfig = require(ReplicatedStorage:WaitForChild("AIConfig"))
 
 -- ============================================================
 -- ENGINE CONSTANTS
@@ -64,6 +63,30 @@ local AnimationIDs = {
 }
 
 -- ============================================================
+-- STATS REPORTING
+-- ============================================================
+local WorkerStats = SharedTable.new({
+	TotalRigs = 0,
+	ActiveGroups = 0,
+	BatchTime = 0,
+	BatchChecks = 0,
+	GroupTime = 0,
+	VisibleUpdateTime = 0,
+	VisibleUpdateChecks = 0,
+	BackfaceSkips = 0,
+	PendingUncullCount = 0,
+})
+
+task.spawn(function()
+	local statsTable = ST_Registry:GetSharedTable("AI_ClientStats")
+	while not statsTable do
+		task.wait(0.1)
+		statsTable = ST_Registry:GetSharedTable("AI_ClientStats")
+	end
+	statsTable[script.Name] = WorkerStats
+end)
+
+-- ============================================================
 -- STATE
 -- ============================================================
 local ActiveRigs           = {}
@@ -84,18 +107,7 @@ local VisibleRigs          = {}
 local VisibleRegistryIndex = {}
 
 local StagingFolder = ReplicatedStorage:WaitForChild("_RigStaging")
-
-local function getClientFolder()
-	local folder = Workspace:FindFirstChild("Client_Rigs")
-	if not folder then
-		folder = Instance.new("Folder")
-		folder.Name   = "Client_Rigs"
-		folder.Parent = Workspace
-	end
-	return folder
-end
-
-local ClientFolder = getClientFolder()
+local ClientFolder  = Workspace:WaitForChild("Client_Rigs")
 
 -- ============================================================
 -- VISIBILITY HELPERS
@@ -362,13 +374,13 @@ local function HandleDeath(GhostPart, Data)
 	if Data.Rig then
 		local fadeTime = 1.8
 		local tweenInfo = TweenInfo.new(fadeTime, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-		
+
 		for _, desc in ipairs(Data.Rig:GetDescendants()) do
 			if desc:IsA("BasePart") or desc:IsA("Decal") or desc:IsA("Texture") then
 				TweenService:Create(desc, tweenInfo, {Transparency = 1}):Play()
 			end
 		end
-		
+
 		local nametag = Data.Rig:FindFirstChild("Name")
 		if nametag then
 			local label = nametag:FindFirstChildOfClass("TextLabel")
@@ -398,8 +410,14 @@ RunService.RenderStepped:ConnectParallel(function(dt)
 	local camPos = CurrentCamera and CurrentCamera.CFrame.Position or Vector3.zero
 	local camLookVector = CurrentCamera and CurrentCamera.CFrame.LookVector or Vector3.zAxisUnit
 
+	local groupStart = os.clock()
 	_UpdateGroupCulling(camPos)
+	local groupTime = os.clock() - groupStart
+
+	local batchStart = os.clock()
 	_UpdateBatchCulling(camPos)
+	local batchTime = os.clock() - batchStart
+	local batchChecks = math.min(BATCH_TARGET_SIZE, #BatchedRigs)
 
 	if PendingCount > 0 then
 		local processed = 0
@@ -422,6 +440,8 @@ RunService.RenderStepped:ConnectParallel(function(dt)
 	local budget30 = AIConfig:Get("BudgetMax30FPS") * CurrentQualityMultiplier
 	local budget15 = AIConfig:Get("BudgetMax15FPS") * CurrentQualityMultiplier
 
+	local visibleUpdateStart = os.clock()
+	local backfaceSkips = 0
 	for i = 1, #VisibleRigs do
 		local GhostPart = VisibleRigs[i]
 		local Data = ActiveRigs[GhostPart]
@@ -432,10 +452,11 @@ RunService.RenderStepped:ConnectParallel(function(dt)
 		local toGhost  = GhostPart.Position - camPos
 		local distSq   = toGhost:Dot(toGhost)
 		local backfaceMinSq = BACKFACE_MIN_DIST_SQ * CurrentQualityMultiplier * CurrentQualityMultiplier
-		
+
 		-- Skip update if backface
 		if toGhost:Dot(camLookVector) < BACKFACE_DOT_THRESHOLD and distSq > backfaceMinSq then
 			if (FrameCounter + i) % THROTTLE_BACKFACE_INTERVAL ~= 0 then
+				backfaceSkips += 1
 				continue
 			end
 		end
@@ -463,11 +484,11 @@ RunService.RenderStepped:ConnectParallel(function(dt)
 
 		local targetInterval = 1 / targetFPS
 		Data.TimeSinceLastUpdate = (Data.TimeSinceLastUpdate or 0) + dt
-		
+
 		if Data.TimeSinceLastUpdate >= targetInterval then
 			local passedTime = Data.TimeSinceLastUpdate
 			Data.TimeSinceLastUpdate = 0
-			
+
 			local lerpAlpha = math.clamp(passedTime / HYBRID_SMOOTHNESS, 0, 1)
 
 			-- Predict Animation Math
@@ -492,7 +513,21 @@ RunService.RenderStepped:ConnectParallel(function(dt)
 			end
 		end
 	end
+	local visibleUpdateTime = os.clock() - visibleUpdateStart
 	debug.profileend()
+
+	-- Update WorkerStats SharedTable
+	WorkerStats.TotalRigs = 0
+	for _ in pairs(ActiveRigs) do WorkerStats.TotalRigs += 1 end
+
+	WorkerStats.ActiveGroups = #GroupOrder
+	WorkerStats.BatchTime = batchTime
+	WorkerStats.BatchChecks = batchChecks
+	WorkerStats.GroupTime = groupTime
+	WorkerStats.VisibleUpdateTime = visibleUpdateTime
+	WorkerStats.VisibleUpdateChecks = #VisibleRigs
+	WorkerStats.BackfaceSkips = backfaceSkips
+	WorkerStats.PendingUncullCount = PendingCount
 
 	-- ============================================================
 	-- SYNC PHASE
@@ -557,7 +592,9 @@ end)
 -- MOUNT RIG
 -- ============================================================
 local function MountRig(GhostPart: BasePart)
-	if ActiveRigs[GhostPart] or GhostPart:GetAttribute("PreparingRig") then return end
+	if ActiveRigs[GhostPart] or GhostPart:GetAttribute("PreparingRig") then 
+		return 
+	end
 	GhostPart:SetAttribute("PreparingRig", true)
 
 	local RigType   = GhostPart:GetAttribute("Type") or "Default"
@@ -576,6 +613,7 @@ local function MountRig(GhostPart: BasePart)
 	end
 
 	if not SourceRig or not SourceRig:IsA("Model") then
+		warn("[ClientWorker] No source rig found for Type:", RigType, "ModelName:", ModelName)
 		GhostPart:SetAttribute("PreparingRig", nil)
 		return
 	end
@@ -727,6 +765,7 @@ CollectionService:GetInstanceAddedSignal("CleanUp"):Connect(function(ghost)
 end)
 
 -- Process any already existing (Edge cases)
-for _, ghost in ipairs(CollectionService:GetTagged(script.Name)) do
+local existing = CollectionService:GetTagged(script.Name)
+for _, ghost in ipairs(existing) do
 	if ghost:GetAttribute("IsHybrid") then MountRig(ghost) end
 end
