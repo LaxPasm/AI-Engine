@@ -7,7 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local AI_Directory = ServerScriptService:WaitForChild("AI Engine")
+local AI_Directory = script.Parent
 local Modules = AI_Directory:WaitForChild("Modules")
 
 -- Dependency check — fails fast with a clear message if anything is missing

@@ -50,8 +50,10 @@ local Settings = ProxyTable({
 	FrameSkipBaseDistance    = 50,   -- Distance at which max FPS (30) is maintained
 	FrameSkipMaxFPS         = 60,   -- Maximum FPS cap when extremely close (standard: 60)
 	FrameSkipMinFPS          = 5,    -- The minimum FPS cap at maximum distance
-	ThrottleBackfaceInterval = 15,   -- Update interval (frames) for NPCs strictly behind camera
+	ThrottleBackfaceInterval = 3,   -- Update interval (frames) for NPCs strictly behind camera
 	HybridSmoothness         = 0.14, -- Lerp alpha for hybrid movement (lower = smoother, higher = snappier)
+	DisplacementThreshold    = 0.05, -- Studs of movement required to trigger a CFrame update (optimizes stationary NPCs)
+	BulkMoveEnabled          = true, -- Use workspace:BulkMoveTo for batching CFrame updates
 	
 	-- Performance FPS Budget (First-Come-First-Serve)
 	BudgetMax60FPS           = 20,   -- Max number of NPCs allowed at 60 FPS

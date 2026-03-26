@@ -26,9 +26,13 @@
 ]]
 
 local Workspace         = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService        = game:GetService("RunService")
 local Players           = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+
+local Packages = ReplicatedStorage:WaitForChild("Packages")
+local Knit = require(Packages:WaitForChild("Knit"))
 
 local AIConfig = require(ReplicatedStorage:WaitForChild("AIConfig"))
 
@@ -47,7 +51,7 @@ local function UpdateQualityMultiplier()
 	if quality == 0 then
 		CurrentQualityMultiplier = 1
 	else
-		CurrentQualityMultiplier = 0.3 + (0.7 * (quality - 1) / 9)
+		CurrentQualityMultiplier = 0.5 + (0.7 * (quality - 1) / 9)
 	end
 end
 UpdateQualityMultiplier()
@@ -56,7 +60,9 @@ UserGameSettings:GetPropertyChangedSignal("SavedQualityLevel"):Connect(UpdateQua
 -- ============================================================
 -- MODULE
 -- ============================================================
-local AIController = {}
+local AIController = Knit.CreateController({
+	Name = "AIController",
+})
 
 -- AnimationCache[npcModel] = {
 --   Core   = { Idle = track, Walk = track, Run = track, ... },
@@ -177,8 +183,18 @@ end
 -- ============================================================
 -- START
 -- ============================================================
-function AIController:Start()
+function AIController:KnitStart()
 	local Client = Players.LocalPlayer
+	local AIService = Knit.GetService("AIService")
+
+	-- Handle NPCs that are already in the workspace
+	local function onSpawn(npc)
+		if npc:GetAttribute("IsHybrid") then return end
+		loadNPC(npc)
+	end
+
+	AIService.Spawned:Connect(onSpawn)
+
 	local animInterval = { Time = time(), Interval = ANIMATION_UPDATE_INTERVAL }
 	local loadInterval = { Time = time(), Interval = LOAD_SCAN_INTERVAL }
 

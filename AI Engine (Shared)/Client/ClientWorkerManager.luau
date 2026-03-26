@@ -33,7 +33,8 @@ function ClientWorkerManager:Start()
 	self.StatsTable = SharedTable.new()
 	ST_Registry:SetSharedTable("AI_ClientStats", self.StatsTable)
 
-	local WorkerScriptTemplate = script.Parent:WaitForChild("ClientWorker")
+	local DataFolder = script.Parent.Parent:WaitForChild("Data")
+	local WorkerScriptTemplate = DataFolder:WaitForChild("ClientWorker")
 
 	for i = 1, self.Settings.MaxWorkers do
 		self:StartActor(WorkerScriptTemplate)
@@ -93,13 +94,7 @@ function ClientWorkerManager:AssignWorker(npc: BasePart)
 			return
 		end
 
-		-- Remove existing RenderingWorker tags if reassigning (only if absolutely necessary)
-		for _, w in ipairs(Workers) do
-			if CollectionService:HasTag(npc, w.Name) then
-				CollectionService:RemoveTag(npc, w.Name)
-			end
-		end
-
+		-- Final assignment
 		CollectionService:AddTag(npc, targetWorker.Name)
 		npc:SetAttribute("RenderingWorker", targetWorker.Name)
 	else

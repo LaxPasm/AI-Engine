@@ -1,5 +1,4 @@
-local AI_Directory = script.Parent.Parent
-local Packages = AI_Directory:WaitForChild("Packages")
+local Packages = game:GetService("ReplicatedStorage"):WaitForChild("Packages")
 local Signal = require(Packages:WaitForChild("Signal"))
 
 local AIEventBus = {}

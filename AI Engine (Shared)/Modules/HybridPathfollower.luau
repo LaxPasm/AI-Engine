@@ -21,7 +21,7 @@ local Promise     = require(Packages.Promise)
 local TaskQueue   = require(Packages.TaskQueue)
 local TweenPlus   = require(Packages["Tween+"])
 
-local AIConfig    = require(AI_Directory.Modules.AIConfig)
+local AIConfig    = require(script.Parent:WaitForChild("AIConfig"))
 local AIEventBus  = require(AI_Directory.Modules.AIEventBus)
 
 -- Tween+ options shared by every waypoint segment.

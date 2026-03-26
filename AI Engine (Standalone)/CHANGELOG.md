@@ -1,5 +1,12 @@
 # Changelog
-All notable changes to the AI Engine (Standalone) will be documented in this file.
+All notable changes to the AI Engine (Knit) will be documented in this file.
+
+## [3.1.0] - 2026-03-26
+### Added
+- **Registry System:** Implemented a centralized `Registry.luau` module for managing NPC spawning, damage, and death logic, providing a more robust entity lifecycle.
+- **Improved Hybrid Pathfollowing:** Enhanced the `HybridPathfollower.luau` with better waypoint transition logic and server-side tween optimizations for smoother movement.
+- **Performance Metrics Tracking:** Integrated `SharedTable`-based performance stats reporting into both server and client workers for real-time monitoring of AI simulation and rendering loads.
+- **Rendering Worker Stability:** Applied transition grace period logic and backface culling interval refinements to `ClientWorker.client.luau` to eliminate visual flickering in high-density scenes.
 
 ## [3.0.0] - 2026-03-24
 ### Added
@@ -11,16 +18,17 @@ All notable changes to the AI Engine (Standalone) will be documented in this fil
 
 ## [1.1.0] - 2026-03-24
 ### Added
-- Implemented **First-Come-First-Serve (FCFS)** FPS budgeting for NPCs.
-- Dynamic Scaling based on Roblox graphics quality.
-- Refactored `AIConfig` to use `ProxyTable`.
+- Implemented **First-Come-First-Serve (FCFS)** FPS budgeting for NPCs to prevent high-density performance spikes.
+- **Dynamic Scaling:** Budget thresholds now automatically scale based on the user's Roblox graphics quality settings to optimize low-end devices.
+- Refactored `AIConfig` to use `ProxyTable` for reactive configuration management.
+- Added O(1) "swap-on-death" priority promotion in the visible NPC registry.
+- Performance: Significantly reduced CPU usage for NPCs near the camera in large groups.
 
 ## [1.0.0] - 2026-03-23
 ### Added
-- Initial standalone extraction of the AI Engine.
-- Clean-slate organization for game-agnostic integration.
-- Spatial Query System (Grid/Octree) with radius and box query support.
-- Parallel Actor context for distributed update loops.
-- Hybrid pathfollower for mixed rigid/humanoid rigs.
-- KnitAdapter and Bootstrap server scripts included for multiple entry points.
-- Optimized target selection and visibility culling.
+- Initial release of the AI Engine Knit variant.
+- Spatial Query System (Grid/Octree) for efficient entity targeting and alerting.
+- Dynamic FPS throttling for NPC movement and animations.
+- Hybrid pathfinding and rigid model support.
+- Parallel Actor context support for multi-threaded performance.
+- Knit Adapter for seamless integration with the Knit framework.

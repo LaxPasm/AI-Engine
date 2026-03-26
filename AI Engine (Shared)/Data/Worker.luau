@@ -23,7 +23,7 @@ for _,mod:ModuleScript in ipairs(Behaviors:GetChildren()) do
 end
 
 --// Constants --------------------------------------------------------
-local AIConfig = require(AI_Directory:WaitForChild("Modules"):WaitForChild("AIConfig"))
+local AIConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("AIConfig"))
 local targetHz = AIConfig:Get("WorkerHz")
 local INTERVAL = 1 / (targetHz + math.random(-0.5, 0.5)) -- add slight jitter so workers don't perfectly sync
 local SKIP_TAGS = {Stasis=true, CleanUp=true, Despawning=true}
@@ -57,16 +57,16 @@ end
 ----------------------------------------------------------------------
 script:GetActor():BindToMessage("WipePathing", function(uuid:string)
 	if not uuid then return end
-	
+
 	local npc = GetTagged(CollectionService, uuid)[1]
-	
+
 	if not npc then
 		return
 	end
-	
+
 	local class = npc:GetAttribute("Class")
 	local bhv   = class and LoadedBehaviors[class]
-	
+
 	if bhv then
 		bhv:WipePathfindingData(npc)
 	end
@@ -81,7 +81,7 @@ RunService.Heartbeat:ConnectParallel(function()
 	local now = os.clock()
 	local dt = now - lastTick
 	lastTick = now
-		
+
 
 	------------------------------------------------------------------
 	-- 1) async phase (senses, heavy logic)  -------------------------
@@ -98,7 +98,7 @@ RunService.Heartbeat:ConnectParallel(function()
 	------------------------------------------------------------------
 	-- 2) sync phase (movement, animation) ---------------------------
 	task.synchronize()   -- merge jobs back onto physics thread
-	
+
 	debug.profilebegin("AI_Worker_Sync")
 	for i = 1, #pool do
 		local npc = pool[i]

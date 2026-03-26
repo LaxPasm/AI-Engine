@@ -5,7 +5,7 @@ local Modules = AI_Directory:WaitForChild("Modules")
 
 local AIEventBus = require(Modules:WaitForChild("AIEventBus"))
 local FactionModule = require(Modules:WaitForChild("FactionModule"))
-local AIConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("AIConfig"))
+local AIConfig = require(Modules:WaitForChild("AIConfig"))
 
 local HealthModule = {}
 

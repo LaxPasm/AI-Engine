@@ -17,6 +17,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace         = game:GetService("Workspace")
 local CollectionService = game:GetService("CollectionService")
+local Players           = game:GetService("Players")
 
 local Packages = ReplicatedStorage:WaitForChild("Packages")
 local Knit = require(Packages:WaitForChild("Knit"))
@@ -146,6 +147,109 @@ function HybridClientController:GetPerformanceStats()
 	end
 
 	return stats
+end
+
+function HybridClientController:GetRenderingWorkerStats()
+	local player = Players.LocalPlayer
+	local playerScripts = player and player:FindFirstChild("PlayerScripts")
+	local actorFolder = playerScripts and playerScripts:FindFirstChild("AI_RenderingWorkers")
+	local workers = if actorFolder then actorFolder:GetChildren() else {}
+
+	local workerRows = {}
+	local totalAssigned = 0
+	local minLoad = math.huge
+	local maxLoad = 0
+	local stepTimeTotal = 0
+	local stepTimeCount = 0
+	local hzTotal = 0
+	local hzCount = 0
+	local throughputTotal = 0
+	local throughputCount = 0
+	local batchTimeTotalMs = 0
+	local batchTimeCount = 0
+	local groupTimeTotalMs = 0
+	local groupTimeCount = 0
+	local visibleTimeTotalMs = 0
+	local visibleTimeCount = 0
+
+	local ST_Registry = game:GetService("SharedTableRegistry")
+	local statsTable = ST_Registry:GetSharedTable("AI_ClientStats")
+
+	for _, worker in ipairs(workers) do
+		local load = #CollectionService:GetTagged(worker.Name)
+		totalAssigned += load
+		if load < minLoad then minLoad = load end
+		if load > maxLoad then maxLoad = load end
+
+		local sharedStats = statsTable and statsTable[worker.Name]
+		local stepTimeMs = sharedStats and sharedStats.StepTimeMs or nil
+		local hz = sharedStats and sharedStats.Hz or nil
+		local throughput = sharedStats and sharedStats.Throughput or nil
+		local batchTimeMs = (sharedStats and type(sharedStats.BatchTime) == "number") and (sharedStats.BatchTime * 1000) or nil
+		local groupTimeMs = (sharedStats and type(sharedStats.GroupTime) == "number") and (sharedStats.GroupTime * 1000) or nil
+		local visibleUpdateTimeMs = (sharedStats and type(sharedStats.VisibleUpdateTime) == "number") and (sharedStats.VisibleUpdateTime * 1000) or nil
+
+		if type(stepTimeMs) == "number" then
+			stepTimeTotal += stepTimeMs
+			stepTimeCount += 1
+		end
+		if type(hz) == "number" then
+			hzTotal += hz
+			hzCount += 1
+		end
+		if type(throughput) == "number" then
+			throughputTotal += throughput
+			throughputCount += 1
+		end
+		if type(batchTimeMs) == "number" then
+			batchTimeTotalMs += batchTimeMs
+			batchTimeCount += 1
+		end
+		if type(groupTimeMs) == "number" then
+			groupTimeTotalMs += groupTimeMs
+			groupTimeCount += 1
+		end
+		if type(visibleUpdateTimeMs) == "number" then
+			visibleTimeTotalMs += visibleUpdateTimeMs
+			visibleTimeCount += 1
+		end
+
+		table.insert(workerRows, {
+			Name = worker.Name,
+			Load = load,
+			Alive = worker.Parent == actorFolder,
+			StepTimeMs = stepTimeMs,
+			Hz = hz,
+			Throughput = throughput,
+			BatchTimeMs = batchTimeMs,
+			GroupTimeMs = groupTimeMs,
+			VisibleUpdateTimeMs = visibleUpdateTimeMs,
+		})
+	end
+
+	if #workers == 0 then
+		minLoad = 0
+	end
+
+	table.sort(workerRows, function(a, b)
+		return a.Name < b.Name
+	end)
+
+	return {
+		WorkerCount = #workers,
+		TotalAssigned = totalAssigned,
+		MinLoad = minLoad,
+		MaxLoad = maxLoad,
+		AvgLoad = if #workers > 0 then totalAssigned / #workers else 0,
+		ImbalanceDelta = if #workers > 0 then maxLoad - minLoad else 0,
+		AvgStepTimeMs = if stepTimeCount > 0 then stepTimeTotal / stepTimeCount else nil,
+		AvgHz = if hzCount > 0 then hzTotal / hzCount else nil,
+		AvgThroughput = if throughputCount > 0 then throughputTotal / throughputCount else nil,
+		AvgBatchTimeMs = if batchTimeCount > 0 then batchTimeTotalMs / batchTimeCount else nil,
+		AvgGroupTimeMs = if groupTimeCount > 0 then groupTimeTotalMs / groupTimeCount else nil,
+		AvgVisibleUpdateTimeMs = if visibleTimeCount > 0 then visibleTimeTotalMs / visibleTimeCount else nil,
+		Workers = workerRows,
+	}
 end
 
 return HybridClientController

@@ -4,8 +4,8 @@ local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 local ST_Registry = game:GetService("SharedTableRegistry")
 
-local AI_Directory = ServerScriptService:WaitForChild("AI Engine")
-local Modules = AI_Directory:WaitForChild("Modules")
+local Modules = script.Parent
+local AI_Directory = Modules.Parent
 local ActorFolder = AI_Directory:WaitForChild("Actors")
 local CharacterFolder = AI_Directory:WaitForChild("Characters")
 
@@ -56,7 +56,6 @@ end
 
 
 function AIService:Init(registry, _name)
-
 	-- Create the spawn notification RemoteEvent
 	local existing = ReplicatedStorage:FindFirstChild("AI_Spawned")
 	_spawnedRemote = existing or Instance.new("RemoteEvent")

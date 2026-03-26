@@ -19,8 +19,6 @@ local Registry = {}
 local LoadedBehaviors = {}
 Registry.Troves = {}
 
-local DESPAWN_DELAY = 5
-
 function Registry:SpawnAI(Character:Model, Position:Vector3, TruePosition:boolean,Args:{})
 	if Character and Position then
 		local CharacterType = Character.Parent.Name
@@ -48,8 +46,10 @@ function Registry:SpawnAI(Character:Model, Position:Vector3, TruePosition:boolea
 		npcTrove:Add(NPC)
 		
 		if IsHybrid then
+			NPC:AddTag("AutoShoot")
+			
 			npcTrove:Add(NPC:GetAttributeChangedSignal("Health"):Connect(function()
-				if NPC:GetAttribute("Health") <= 0 and not NPC:HasTag("CleanUp") then
+				if NPC:GetAttribute("Health") <= 0 and not NPC:HasTag("Despawning") then
 					NPC:AddTag("CleanUp")
 					
 					local WorkerName = NPC:GetAttribute("Worker")
@@ -59,15 +59,23 @@ function Registry:SpawnAI(Character:Model, Position:Vector3, TruePosition:boolea
 						Worker:SendMessage("WipePathing", NPC:GetAttribute("UUID"))
 					end
 					
-					npcTrove:Add(task.delay(DESPAWN_DELAY,function()
+					task.defer(function()
+						local AIEventBus = require(Modules:WaitForChild("AIEventBus"))
+						AIEventBus.NPCDespawned:Fire(NPC, "Despawned")
 						Registry:DespawnAI(NPC)
-					end))
+					end)
 				end
 			end))
 		else
+			for _, Item in ipairs(NPC:GetChildren()) do
+				if Item:IsA("BasePart") then
+					Item:AddTag("AutoShoot")
+				end
+			end
+							
 			if Humanoid then -- Humanoid Connections
 				npcTrove:Add(Humanoid.HealthChanged:Connect(function(Health:number)
-					if Health <= 0 and not NPC:HasTag("CleanUp") then -- Dead
+					if Health <= 0 and not NPC:HasTag("Despawning") then -- Dead
 						NPC:AddTag("CleanUp")
 						
 						local WorkerName = NPC:GetAttribute("Worker")
@@ -77,9 +85,11 @@ function Registry:SpawnAI(Character:Model, Position:Vector3, TruePosition:boolea
 							Worker:SendMessage("WipePathing", NPC:GetAttribute("UUID"))
 						end
 						
-						npcTrove:Add(task.delay(DESPAWN_DELAY,function()
+						task.defer(function()
+							local AIEventBus = require(Modules:WaitForChild("AIEventBus"))
+							AIEventBus.NPCDespawned:Fire(NPC, "Despawned")
 							Registry:DespawnAI(NPC)
-						end))
+						end)
 					end
 				end))
 			end

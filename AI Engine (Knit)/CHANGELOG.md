@@ -1,6 +1,13 @@
 # Changelog
 All notable changes to the AI Engine (Knit) will be documented in this file.
 
+## [3.1.0] - 2026-03-26
+### Added
+- **Registry System:** Implemented a centralized `Registry.luau` module for managing NPC spawning, damage, and death logic, providing a more robust entity lifecycle.
+- **Improved Hybrid Pathfollowing:** Enhanced the `HybridPathfollower.luau` with better waypoint transition logic and server-side tween optimizations for smoother movement.
+- **Performance Metrics Tracking:** Integrated `SharedTable`-based performance stats reporting into both server and client workers for real-time monitoring of AI simulation and rendering loads.
+- **Rendering Worker Stability:** Applied transition grace period logic and backface culling interval refinements to `ClientWorker.client.luau` to eliminate visual flickering in high-density scenes.
+
 ## [3.0.0] - 2026-03-24
 ### Added
 - **V3 Client Multithreading:** Completely refactored the client-side rendering pipeline to use Parallel Luau Actors.

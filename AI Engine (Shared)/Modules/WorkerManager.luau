@@ -71,59 +71,45 @@ function WorkerModule:DistributeLoad()
 		return
 	end
 
-	local workerLoad = {}
+	local workerLoadCounts = {}
+	local workerByName = {}
 	for _, worker in ipairs(Workers) do
-		workerLoad[worker.Name] = {}
+		workerLoadCounts[worker.Name] = 0
+		workerByName[worker.Name] = worker
 	end
+
+	local unassigned = {}
 
 	for _, npc: Model in ipairs(AI_Pool) do
-		local assigned = false
-		for _, worker in ipairs(Workers) do
-			if CollectionService:HasTag(npc, worker.Name) then
-				table.insert(workerLoad[worker.Name], npc)
-				assigned = true
-				break
-			end
-		end
+		local assignedWorkerName = npc:GetAttribute("Worker")
+		local validAssignedWorker = assignedWorkerName and workerByName[assignedWorkerName]
 
-		if not assigned then
-			local leastLoaded = Workers[1]
-			for i = 2, #Workers do
-				local w = Workers[i]
-				if #workerLoad[w.Name] < #workerLoad[leastLoaded.Name] then
-					leastLoaded = w
-				end
-			end
-			table.insert(workerLoad[leastLoaded.Name], npc)
+		if validAssignedWorker and CollectionService:HasTag(npc, assignedWorkerName) then
+			workerLoadCounts[assignedWorkerName] += 1
+		else
+			table.insert(unassigned, npc)
 		end
 	end
 
-	local currentWorkerIndex = 1
-	for workerName, npcs in pairs(workerLoad) do
-		for _, npc: Model in ipairs(npcs) do
-			local targetWorker = Workers[currentWorkerIndex]
-			if not CollectionService:HasTag(npc, targetWorker.Name) then
-				local oldWorkerName = npc:GetAttribute("Worker")
-				local oldWorker: Actor = oldWorkerName and ActorFolder:FindFirstChild(oldWorkerName)
-				if oldWorker then
-					oldWorker:SendMessage("WipePathing", npc:GetAttribute("UUID"))
-				end
-
-				if oldWorkerName then
-					CollectionService:RemoveTag(npc, oldWorkerName)
-				end
-				CollectionService:AddTag(npc, targetWorker.Name)
-				npc:SetAttribute("Worker", targetWorker.Name)
-				if oldWorkerName ~= targetWorker.Name then
-					AIEventBus.WorkerReassigned:Fire(npc, oldWorkerName, targetWorker.Name)
-				end
-
+	for _, npc: Model in ipairs(unassigned) do
+		local leastLoadedName = nil
+		local leastLoad = math.huge
+		for workerName, load in pairs(workerLoadCounts) do
+			if load < leastLoad then
+				leastLoad = load
+				leastLoadedName = workerName
 			end
+		end
 
-			currentWorkerIndex += 1
-			if currentWorkerIndex > #Workers then
-				currentWorkerIndex = 1
+		if leastLoadedName then
+			for _, worker in ipairs(Workers) do
+				if CollectionService:HasTag(npc, worker.Name) and worker.Name ~= leastLoadedName then
+					CollectionService:RemoveTag(npc, worker.Name)
+				end
 			end
+			CollectionService:AddTag(npc, leastLoadedName)
+			npc:SetAttribute("Worker", leastLoadedName)
+			workerLoadCounts[leastLoadedName] += 1
 		end
 	end
 end
@@ -150,6 +136,9 @@ function WorkerModule:AssignWorker(npc: Model)
 
 	if targetWorker then
 		local oldWorkerName = npc:GetAttribute("Worker")
+		if oldWorkerName and ActorFolder:FindFirstChild(oldWorkerName) and CollectionService:HasTag(npc, oldWorkerName) then
+			return
+		end
 		local oldWorker: Actor = oldWorkerName and ActorFolder:FindFirstChild(oldWorkerName)
 		if oldWorker then
 			oldWorker:SendMessage("WipePathing", npc:GetAttribute("UUID"))

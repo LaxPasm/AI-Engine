@@ -15,7 +15,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Packages = ReplicatedStorage:WaitForChild("Packages")
 local Knit = require(Packages:WaitForChild("Knit"))
 
-local AI_Directory = ServerScriptService:WaitForChild("AI Engine (Knit)")
+local AI_Directory = script.Parent
 local Modules = AI_Directory:WaitForChild("Modules")
 
 -- The internal, framework-agnostic AIService module

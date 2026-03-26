@@ -40,6 +40,8 @@ local FRAME_SKIP_MIN_FPS         = AIConfig:Get("FrameSkipMinFPS") or 5
 local FRAME_SKIP_MAX_FPS         = AIConfig:Get("FrameSkipMaxFPS") or 60
 
 local THROTTLE_BACKFACE_INTERVAL = AIConfig:Get("ThrottleBackfaceInterval")
+local DISPLACEMENT_THRESHOLD    = AIConfig:Get("DisplacementThreshold") or 0.05
+local BULK_MOVE_ENABLED         = AIConfig:Get("BulkMoveEnabled")
 
 local UserGameSettings = UserSettings():GetService("UserGameSettings")
 local CurrentQualityMultiplier  = 1
@@ -109,6 +111,9 @@ local VisibleRegistryIndex = {}
 local StagingFolder = ReplicatedStorage:WaitForChild("_RigStaging")
 local ClientFolder  = Workspace:WaitForChild("Client_Rigs")
 
+local SyncQueue           = {}
+local SyncRegistryIndex   = {}
+
 -- ============================================================
 -- VISIBILITY HELPERS
 -- ============================================================
@@ -127,6 +132,11 @@ local function addToVisible(ghost)
 	VisibleRegistryIndex[ghost] = #VisibleRigs
 
 	data.TargetParent = ClientFolder
+	
+	if not SyncRegistryIndex[ghost] then
+		table.insert(SyncQueue, ghost)
+		SyncRegistryIndex[ghost] = #SyncQueue
+	end
 end
 
 local function removeFromVisible(ghost)
@@ -145,6 +155,11 @@ local function removeFromVisible(ghost)
 	if data then
 		data.TargetParent = StagingFolder
 		data.PendingAnimStop = true
+		
+		if not SyncRegistryIndex[ghost] then
+			table.insert(SyncQueue, ghost)
+			SyncRegistryIndex[ghost] = #SyncQueue
+		end
 	end
 end
 
@@ -505,11 +520,33 @@ RunService.RenderStepped:ConnectParallel(function(dt)
 
 			local currentPivot  = Data.Rig:GetPivot()
 			local predictedCFrame = currentPivot + (velocity * passedTime)
-			if Data.Initialized then
-				Data.PredictedCFrame = GhostPart.CFrame
-				Data.Initialized = nil
-			else
-				Data.PredictedCFrame = predictedCFrame:Lerp(GhostPart.CFrame, lerpAlpha)
+			
+			local skipMovement = false
+			if not Data.Initialized then
+				-- Displacement should be calculated against the target (GhostPart), not just predicted velocity
+				local displacement = (GhostPart.Position - currentPivot.Position).Magnitude
+				if displacement < DISPLACEMENT_THRESHOLD then
+					skipMovement = true
+				end
+			end
+
+			if not skipMovement or Data.Initialized then
+				if Data.Initialized then
+					Data.PredictedCFrame = GhostPart.CFrame
+					Data.Initialized = nil
+				else
+					Data.PredictedCFrame = predictedCFrame:Lerp(GhostPart.CFrame, lerpAlpha)
+				end
+				
+				if not SyncRegistryIndex[GhostPart] then
+					table.insert(SyncQueue, GhostPart)
+					SyncRegistryIndex[GhostPart] = #SyncQueue
+				end
+			end
+			
+			if Data.PendingAnimName and not SyncRegistryIndex[GhostPart] then
+				table.insert(SyncQueue, GhostPart)
+				SyncRegistryIndex[GhostPart] = #SyncQueue
 			end
 		end
 	end
@@ -534,7 +571,12 @@ RunService.RenderStepped:ConnectParallel(function(dt)
 	-- ============================================================
 	task.synchronize()
 	debug.profilebegin("ClientWorker_Sync")
-	for GhostPart, Data in pairs(ActiveRigs) do
+
+	for i = 1, #SyncQueue do
+		local GhostPart = SyncQueue[i]
+		local Data = ActiveRigs[GhostPart]
+		if not Data or not Data.Rig then continue end
+
 		-- Apply Parenting
 		if Data.TargetParent and Data.Rig.Parent ~= Data.TargetParent then
 			Data.Rig.Parent = Data.TargetParent
@@ -585,6 +627,9 @@ RunService.RenderStepped:ConnectParallel(function(dt)
 			Data.PendingAnimName = nil
 		end
 	end
+	
+	table.clear(SyncQueue)
+	table.clear(SyncRegistryIndex)
 	debug.profileend()
 end)
 
@@ -741,6 +786,24 @@ local function MountRig(GhostPart: BasePart)
 	end)
 end
 
+local function cleanupRigForGhost(ghost)
+	local data = ActiveRigs[ghost]
+	if not data then
+		return
+	end
+
+	if data.SGC_ID then
+		unregisterFromGroup(ghost)
+	else
+		removeFromBatch(ghost)
+	end
+
+	if data.Trove then
+		data.Trove:Destroy()
+	end
+	ActiveRigs[ghost] = nil
+end
+
 -- ============================================================
 -- LIFECYCLE HOOKS
 -- ============================================================
@@ -751,12 +814,11 @@ CollectionService:GetInstanceAddedSignal(script.Name):Connect(function(ghost)
 end)
 
 CollectionService:GetInstanceRemovedSignal(script.Name):Connect(function(ghost)
-	if ActiveRigs[ghost] then
-		local data = ActiveRigs[ghost]
-		if data.SGC_ID then unregisterFromGroup(ghost) else removeFromBatch(ghost) end
-		if data.Trove then data.Trove:Destroy() end
-		ActiveRigs[ghost] = nil
+	if not ActiveRigs[ghost] then
+		return
 	end
+
+	cleanupRigForGhost(ghost)
 end)
 
 CollectionService:GetInstanceAddedSignal("CleanUp"):Connect(function(ghost)
