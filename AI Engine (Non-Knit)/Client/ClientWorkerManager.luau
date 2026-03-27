@@ -33,8 +33,7 @@ function ClientWorkerManager:Start()
 	self.StatsTable = SharedTable.new()
 	ST_Registry:SetSharedTable("AI_ClientStats", self.StatsTable)
 
-	local DataFolder = script.Parent.Parent:WaitForChild("Data")
-	local WorkerScriptTemplate = DataFolder:WaitForChild("ClientWorker")
+	local WorkerScriptTemplate = script.Parent:WaitForChild("ClientWorker")
 
 	for i = 1, self.Settings.MaxWorkers do
 		self:StartActor(WorkerScriptTemplate)

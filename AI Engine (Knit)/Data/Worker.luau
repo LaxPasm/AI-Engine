@@ -4,14 +4,14 @@
 
 local RunService         = game:GetService("RunService")
 local CollectionService  = game:GetService("CollectionService")
-local ServerScriptService= game:GetService("ServerScriptService")
 
 local HasTag   = CollectionService.HasTag
 local GetTagged= CollectionService.GetTagged
 
 --// Folders ----------------------------------------------------------
 local AI_Workspace  = workspace:WaitForChild("AI_Workspace")
-local AI_Directory  = script.Parent.Parent.Parent
+local AI_Directory  = script.Parent.Parent
+local Modules       = AI_Directory:WaitForChild("Modules")
 local Behaviors     = AI_Directory
 	:WaitForChild("Packages")
 	:WaitForChild("Behavior")
@@ -23,7 +23,7 @@ for _,mod:ModuleScript in ipairs(Behaviors:GetChildren()) do
 end
 
 --// Constants --------------------------------------------------------
-local AIConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("AIConfig"))
+local AIConfig = require(Modules:WaitForChild("AIConfig"))
 local targetHz = AIConfig:Get("WorkerHz")
 local INTERVAL = 1 / (targetHz + math.random(-0.5, 0.5)) -- add slight jitter so workers don't perfectly sync
 local SKIP_TAGS = {Stasis=true, CleanUp=true, Despawning=true}

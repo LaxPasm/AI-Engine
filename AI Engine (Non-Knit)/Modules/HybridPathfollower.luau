@@ -13,7 +13,6 @@ else
 	warn("[HybridPathfollower] AI_Workspace folder not found in Workspace. Collision filtering may be degraded.")
 end
 
-local AI_Directory = script.Parent.Parent
 local Packages = ReplicatedStorage:WaitForChild("Packages")
 
 local ShortUUID   = require(Packages.ShortUUID)
@@ -21,8 +20,9 @@ local Promise     = require(Packages.Promise)
 local TaskQueue   = require(Packages.TaskQueue)
 local TweenPlus   = require(Packages["Tween+"])
 
-local AIConfig    = require(script.Parent:WaitForChild("AIConfig"))
-local AIEventBus  = require(AI_Directory.Modules.AIEventBus)
+local ModulesFolder = script.Parent
+local AIConfig    = require(ModulesFolder:WaitForChild("AIConfig"))
+local AIEventBus  = require(ModulesFolder:WaitForChild("AIEventBus"))
 
 -- Tween+ options shared by every waypoint segment.
 -- Replicate = false  → zero client traffic for ghost-part tweens.

@@ -1,9 +1,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
-local ServerScriptService = game:GetService("ServerScriptService")
 local Players = game:GetService("Players")
 
-local AI_Directory = ServerScriptService:WaitForChild("AI Engine")
+local AI_Directory = script.Parent.Parent
 local Modules = AI_Directory:WaitForChild("Modules")
 
 local PathingAPI = require(Modules:WaitForChild("SimplePath"))

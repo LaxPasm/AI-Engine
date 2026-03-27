@@ -1,10 +1,9 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerScriptService = game:GetService("ServerScriptService")
 local ST_Registry = game:GetService("SharedTableRegistry")
 local CollectionService = game:GetService("CollectionService")
 
-local AI_Directory = ServerScriptService:WaitForChild("AI Engine (Knit)")
+local AI_Directory = script.Parent.Parent.Parent
 local Modules = AI_Directory:WaitForChild("Modules")
 local Packages = ReplicatedStorage:WaitForChild("Packages")
 
@@ -98,13 +97,15 @@ function Behavior:StasisAI(NPC:Model, Active:boolean, HardStasis:boolean)
 	
 	if Active then
 		NPC:AddTag("Stasis")
-		if NPC.PrimaryPart then
-			NPC.PrimaryPart.Anchored = true
+		local root = if NPC:IsA("Model") then NPC.PrimaryPart else (NPC:IsA("BasePart") and NPC)
+		if root then
+			root.Anchored = true
 		end
 	else
 		NPC:RemoveTag("Stasis")
-		if NPC.PrimaryPart then
-			NPC.PrimaryPart.Anchored = false
+		local root = if NPC:IsA("Model") then NPC.PrimaryPart else (NPC:IsA("BasePart") and NPC)
+		if root then
+			root.Anchored = false
 		end
 	end
 end

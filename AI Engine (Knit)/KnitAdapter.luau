@@ -1,16 +1,15 @@
 --!strict
 -- KnitAdapter.luau
--- Primary entry point for Knit-based games using AI Engine (Knit).
+-- Primary entry point for Knit-based games using AI Engine.
 -- Wraps the internal AIService as a Knit service so Knit.GetService("AIService")
 -- works seamlessly for the rest of the game.
 --
--- Usage in KnitServicing.server.luau:
---   require(ServerScriptService["AI Engine (Knit)"].KnitAdapter)
+-- Usage in KnitServicing.server.luau (path depends on where you place this folder):
+--   require(ServerScriptService:WaitForChild("AI Engine"):WaitForChild("KnitAdapter"))
 --
 -- Do NOT use this in non-Knit projects — use AI Engine (Non-Knit)/AIEngineBootstrap.server.luau instead.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerScriptService = game:GetService("ServerScriptService")
 
 local Packages = ReplicatedStorage:WaitForChild("Packages")
 local Knit = require(Packages:WaitForChild("Knit"))

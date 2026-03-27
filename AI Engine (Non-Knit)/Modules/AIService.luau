@@ -1,5 +1,4 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerScriptService = game:GetService("ServerScriptService")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 local ST_Registry = game:GetService("SharedTableRegistry")
@@ -56,18 +55,13 @@ end
 
 
 function AIService:Init(registry, _name)
+
 	-- Create the spawn notification RemoteEvent
 	local existing = ReplicatedStorage:FindFirstChild("AI_Spawned")
 	_spawnedRemote = existing or Instance.new("RemoteEvent")
 	if not existing then
 		_spawnedRemote.Name = "AI_Spawned"
 		_spawnedRemote.Parent = ReplicatedStorage
-	end
-
-	-- Replicate AIConfig to Client
-	if not ReplicatedStorage:FindFirstChild("AIConfig") then
-		local configClone = Modules:WaitForChild("AIConfig"):Clone()
-		configClone.Parent = ReplicatedStorage
 	end
 
 	for _, child in ipairs(CharacterFolder:GetChildren()) do

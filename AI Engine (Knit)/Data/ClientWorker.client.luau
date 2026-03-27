@@ -396,11 +396,13 @@ local function HandleDeath(GhostPart, Data)
 			end
 		end
 
-		local nametag = Data.Rig:FindFirstChild("Name")
-		if nametag then
-			local label = nametag:FindFirstChildOfClass("TextLabel")
-			if label then
-				TweenService:Create(label, tweenInfo, {TextTransparency = 1, TextStrokeTransparency = 1}):Play()
+		for _, childName in ipairs({ "NameTag", "Name" }) do
+			local gui = Data.Rig:FindFirstChild(childName, true)
+			if gui then
+				local label = gui:FindFirstChildWhichIsA("TextLabel", true)
+				if label then
+					TweenService:Create(label, tweenInfo, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+				end
 			end
 		end
 

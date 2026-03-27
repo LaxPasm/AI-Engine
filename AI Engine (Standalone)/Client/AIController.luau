@@ -109,7 +109,7 @@ AIController.LoadFunctions = {
 	end,
 
 	-- Add more NPC types here:
-	-- Soldier = function(npc: Model)  ...  end,
+	-- MyNpcType = function(npc: Model) ... end,
 }
 
 -- ============================================================

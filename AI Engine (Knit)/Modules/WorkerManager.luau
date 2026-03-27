@@ -1,4 +1,3 @@
-local ServerScriptService = game:GetService("ServerScriptService")
 local CollectionService = game:GetService("CollectionService")
 
 -- Standalone version: AI Engine directory is the parent of Modules
