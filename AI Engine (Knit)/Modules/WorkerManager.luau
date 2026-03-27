@@ -15,15 +15,22 @@ local AIEventBus = require(Modules:WaitForChild("AIEventBus"))
 
 local WorkerModule = {
 	ActorData = {},
-	-- Keep for backwards compatibility
+	DrainingActors = {},
 	Settings = {
-		MaxWorkers = AIConfig:Get("MaxWorkers"),
-		MaxAI      = AIConfig:Get("MaxAI"),
+		MaxWorkers = AIConfig:Get("MaxWorkers")
 	}
 }
 
 local nextWorkerSlotId = 1
 local freeWorkerSlots = {}
+
+local function ReleaseWorkerSlot(actorName: string)
+	local slotIndex = tonumber(string.match(actorName, "^Worker(%d+)$"))
+	if slotIndex then
+		table.insert(freeWorkerSlots, slotIndex)
+		table.sort(freeWorkerSlots)
+	end
+end
 
 function WorkerModule:StartActor(distributeLoad: boolean)
 	if #ActorFolder:GetChildren() >= self.Settings.MaxWorkers then
@@ -55,10 +62,7 @@ function WorkerModule:StartActor(distributeLoad: boolean)
 	workerScript.Enabled = true
 
 	self.ActorData[clone] = { StartTime = time() }
-
-	if distributeLoad then
-		self:DistributeLoad()
-	end
+	self.DrainingActors[clone] = nil
 
 	return clone
 end
@@ -73,8 +77,10 @@ function WorkerModule:DistributeLoad()
 	local workerLoadCounts = {}
 	local workerByName = {}
 	for _, worker in ipairs(Workers) do
-		workerLoadCounts[worker.Name] = 0
-		workerByName[worker.Name] = worker
+		if not self.DrainingActors[worker] then
+			workerLoadCounts[worker.Name] = 0
+			workerByName[worker.Name] = worker
+		end
 	end
 
 	local unassigned = {}
@@ -126,11 +132,17 @@ function WorkerModule:AssignWorker(npc: Model)
 	local leastLoad = math.huge
 
 	for _, worker in ipairs(ActorFolder:GetChildren()) do
-		local loadCount = #CollectionService:GetTagged(worker.Name)
-		if loadCount < leastLoad then
-			leastLoad = loadCount
-			targetWorker = worker
+		if not self.DrainingActors[worker] then
+			local loadCount = #CollectionService:GetTagged(worker.Name)
+			if loadCount < leastLoad then
+				leastLoad = loadCount
+				targetWorker = worker
+			end
 		end
+	end
+
+	if not targetWorker then
+		targetWorker = self:StartActor(false)
 	end
 
 	if targetWorker then
@@ -157,6 +169,25 @@ function WorkerModule:AssignWorker(npc: Model)
 	end
 end
 
+function WorkerModule:DrainActor(actor: Actor)
+	if not actor or not ActorFolder:FindFirstChild(actor.Name) then
+		return
+	end
+
+	self.DrainingActors[actor] = true
+end
+
+function WorkerModule:CleanupDrainedActors()
+	for actor in pairs(self.DrainingActors) do
+		if not ActorFolder:FindFirstChild(actor.Name) then
+			self.DrainingActors[actor] = nil
+			self.ActorData[actor] = nil
+		elseif #CollectionService:GetTagged(actor.Name) <= 0 then
+			self:RemoveActor(actor)
+		end
+	end
+end
+
 function WorkerModule:RemoveActor(actor: Actor)
 	if not actor or not ActorFolder:FindFirstChild(actor.Name) then
 		error("[WorkerModule] Invalid removal of Worker")
@@ -170,22 +201,18 @@ function WorkerModule:RemoveActor(actor: Actor)
 		return
 	end
 
-	-- Strip this worker's tag from all dependants before destroying so
-	-- DistributeLoad doesn't leave stale tags on re-assigned NPCs.
 	for _, npc in ipairs(workerDependants) do
 		CollectionService:RemoveTag(npc, actor.Name)
+		if npc:GetAttribute("Worker") == actor.Name then
+			npc:SetAttribute("Worker", nil)
+		end
 	end
 
 	self.ActorData[actor] = nil
-
-	local slotIndex = tonumber(string.match(actor.Name, "^Worker(%d+)$"))
-	if slotIndex then
-		table.insert(freeWorkerSlots, slotIndex)
-		table.sort(freeWorkerSlots)
-	end
+	self.DrainingActors[actor] = nil
+	ReleaseWorkerSlot(actor.Name)
 
 	actor:Destroy()
-	self:DistributeLoad()
 end
 
 return WorkerModule

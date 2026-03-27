@@ -110,8 +110,7 @@ function AIService:Start()
 
 		Rebalance = {
 			Timer = time(),
-			Interval = AIConfig:Get("RebalanceInterval"),
-			Threshold = AIConfig:Get("RebalanceThreshold")
+			Interval = AIConfig:Get("RebalanceInterval")
 		},
 	}
 
@@ -138,47 +137,53 @@ function AIService:Start()
 		if time() - Intervals.Rebalance.Timer > Intervals.Rebalance.Interval then
 			Intervals.Rebalance.Timer = time()
 
-			local Workers = ActorFolder:GetChildren()
-
-			if #Workers > 1 then
-				local MaxLoad = -math.huge
-				local MinLoad = math.huge
-
-				for _, Worker in ipairs(Workers) do
-					local WorkerLoad = #CollectionService:GetTagged(Worker.Name)
-					if WorkerLoad > MaxLoad then MaxLoad = WorkerLoad end
-					if WorkerLoad < MinLoad then MinLoad = WorkerLoad end
-				end
-
-				if MaxLoad - MinLoad > Intervals.Rebalance.Threshold then
-					WorkerManager:DistributeLoad()
-				end
-			end
-
 			local AI_Pool = CollectionService:GetTagged("AI")
 			local MaxActors = WorkerManager.Settings.MaxWorkers
-			local MaxAI = WorkerManager.Settings.MaxAI
-			local AIPerActor = MaxAI / MaxActors
+			local NPCsPerWorker = math.max(1, AIConfig:Get("NPCsPerWorker") or 8)
+			local RequiredWorkers = math.clamp(math.ceil(#AI_Pool / NPCsPerWorker), 0, MaxActors)
+			local Workers = ActorFolder:GetChildren()
 
-			if #AI_Pool <= 0 and #ActorFolder:GetChildren() > 0 then
-				for _, Worker: Actor in ipairs(ActorFolder:GetChildren()) do
-					WorkerManager:RemoveActor(Worker)
+			if #AI_Pool <= 0 and #Workers > 0 then
+				for _, worker: Actor in ipairs(Workers) do
+					WorkerManager:RemoveActor(worker)
 				end
 			else
-				local RequiredWorkers = math.ceil(#AI_Pool / AIPerActor)
-				local ActiveWorkers = #ActorFolder:GetChildren()
+				local ActiveWorkers = 0
+				for _, worker in ipairs(Workers) do
+					if not WorkerManager.DrainingActors[worker] then
+						ActiveWorkers += 1
+					end
+				end
 
-				if ActiveWorkers < RequiredWorkers and RequiredWorkers <= MaxActors then
+				if ActiveWorkers < RequiredWorkers then
 					for _i = 1, RequiredWorkers - ActiveWorkers do
-						WorkerManager:StartActor(true)
+						WorkerManager:StartActor(false)
 					end
 				elseif ActiveWorkers > RequiredWorkers then
-					for _i = 1, ActiveWorkers - RequiredWorkers do
-						local Worker = ActorFolder:GetChildren()[1]
-						WorkerManager:RemoveActor(Worker)
+					local toDrain = ActiveWorkers - RequiredWorkers
+					local marked = {}
+					for _i = 1, toDrain do
+						local drainCandidate: Actor? = nil
+						local drainCandidateLoad = math.huge
+						for _, worker in ipairs(ActorFolder:GetChildren()) do
+							if not WorkerManager.DrainingActors[worker] and not marked[worker] then
+								local workerLoad = #CollectionService:GetTagged(worker.Name)
+								if workerLoad < drainCandidateLoad then
+									drainCandidate = worker
+									drainCandidateLoad = workerLoad
+								end
+							end
+						end
+						if not drainCandidate then
+							break
+						end
+						marked[drainCandidate] = true
+						WorkerManager:DrainActor(drainCandidate)
 					end
 				end
 			end
+
+			WorkerManager:CleanupDrainedActors()
 		end
 	end)
 end

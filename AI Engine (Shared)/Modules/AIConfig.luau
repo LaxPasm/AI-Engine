@@ -7,9 +7,8 @@ local Settings = ProxyTable({
 	-- WorkerManager
 	-- WorkerManager Config
 	MaxWorkers             = 6,    -- Max number of parallel Actors to spawn for AI processing
-	MaxAI                  = 45,   -- Absolute limit on total NPCs across all workers
+	NPCsPerWorker          = 8,    -- Target NPC load before adding another server worker
 	RebalanceInterval      = 5,     -- Seconds between worker load checks
-	RebalanceThreshold     = 5,     -- Minimum NPC difference required to trigger a rebalance move
 
 	-- HybridPathfollower Config (Pathing & Tweens)
 	WaypointReachedThreshold = 0.75, -- Distance in studs to consider a waypoint "reached"
@@ -31,6 +30,7 @@ local Settings = ProxyTable({
 
 	-- Client Culling (HybridClientController)
 	MaxClientWorkers         = 4,    -- Max number of parallel Actors to spawn for AI Client processing
+	NPCsPerClientWorker      = 8,    -- Target ghost-part load before adding another rendering worker
 	CullDistanceDefault      = 500, -- Maximum distance at Graphics Level 10 to see NPC rigs (scaled down by graphics level)
 	CullBatchTargetSize      = 15,   -- Max number of NPCs to check for culling per frame
 	CullBatchMinInterval     = 8,    -- Minimum frames between culling checks for the same NPC

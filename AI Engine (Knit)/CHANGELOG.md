@@ -1,6 +1,15 @@
 # Changelog
 All notable changes to the AI Engine (Knit) will be documented in this file.
 
+## [3.2.0] - 2026-03-27
+### Changed
+- Added a worker draining state on server workers so draining actors stop accepting new NPC assignments and only process remaining NPCs.
+- Server scale-down now drains excess workers and removes each actor only after its assigned NPC count reaches zero.
+- Disabled automatic server-side NPC rebalance transfers during regular operation; redistribution is now emergency-only.
+- Added `NPCsPerWorker = 8` to `AIConfig` and switched worker target calculations to this explicit value.
+- Applied mirrored draining/no-transfer behavior to rendering workers with `NPCsPerClientWorker = 8`.
+- Reworked rendering-worker watchdog assignment to avoid hardcoded worker tags and reduce reassignment churn during drains.
+
 ## [3.1.0] - 2026-03-26
 ### Added
 - **Registry System:** Implemented a centralized `Registry.luau` module for managing NPC spawning, damage, and death logic, providing a more robust entity lifecycle.

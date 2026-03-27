@@ -75,7 +75,14 @@ function HybridClientController:KnitStart()
 	-- Listen for new Ghost Parts
 	AI_Workspace.ChildAdded:Connect(function(child)
 		if child:GetAttribute("IsHybrid") then
+			ClientWorkerManager:ReconcileWorkerCount()
 			ClientWorkerManager:AssignWorker(child)
+		end
+	end)
+
+	AI_Workspace.ChildRemoved:Connect(function(child)
+		if child:GetAttribute("IsHybrid") then
+			ClientWorkerManager:ReconcileWorkerCount()
 		end
 	end)
 
@@ -83,36 +90,34 @@ function HybridClientController:KnitStart()
 	local existing = AI_Workspace:GetChildren()
 	for _, child in ipairs(existing) do
 		if child:GetAttribute("IsHybrid") then
-			local hasWorker = false
-			for i=1, 8 do -- check up to 8 workers
-				if CollectionService:HasTag(child, "RenderingWorker"..i) then hasWorker = true; break end
-			end
+			local currentWorker = child:GetAttribute("RenderingWorker")
+			local hasWorker = currentWorker and CollectionService:HasTag(child, currentWorker)
 			if not hasWorker then
 				ClientWorkerManager:AssignWorker(child)
 			end
 		end
 	end
 
-	-- Watchdog: Re-assign if RenderingWorker tags are stripped but ghost remains
-	for i=1, 8 do
-		local tagName = "RenderingWorker"..i
-		CollectionService:GetInstanceRemovedSignal(tagName):Connect(function(ghost)
-			if not ghost.Parent then return end -- NPC was destroyed, ignore
-			if not ghost:GetAttribute("IsHybrid") then return end
-			
-			-- Tag removed, check if it was a re-assignment or a stripping
-			task.defer(function()
-				if not ghost.Parent then return end
-				local stillHasTag = false
-				for j=1, 8 do
-					if CollectionService:HasTag(ghost, "RenderingWorker"..j) then stillHasTag = true; break end
+	-- Watchdog: periodically re-assign untagged ghosts and cleanup drained workers.
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			if not AI_Workspace.Parent then
+				break
+			end
+
+			ClientWorkerManager:ReconcileWorkerCount()
+			for _, ghost in ipairs(AI_Workspace:GetChildren()) do
+				if ghost:GetAttribute("IsHybrid") then
+					local currentWorker = ghost:GetAttribute("RenderingWorker")
+					local hasWorker = currentWorker and CollectionService:HasTag(ghost, currentWorker)
+					if not hasWorker then
+						ClientWorkerManager:AssignWorker(ghost)
+					end
 				end
-				if not stillHasTag then
-					ClientWorkerManager:AssignWorker(ghost)
-				end
-			end)
-		end)
-	end
+			end
+		end
+	end)
 end
 
 function HybridClientController:GetPerformanceStats()
