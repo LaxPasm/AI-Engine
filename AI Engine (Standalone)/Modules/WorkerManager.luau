@@ -170,6 +170,12 @@ function WorkerModule:RemoveActor(actor: Actor)
 		return
 	end
 
+	-- Strip this worker's tag from all dependants before destroying so
+	-- DistributeLoad doesn't leave stale tags on re-assigned NPCs.
+	for _, npc in ipairs(workerDependants) do
+		CollectionService:RemoveTag(npc, actor.Name)
+	end
+
 	self.ActorData[actor] = nil
 
 	local slotIndex = tonumber(string.match(actor.Name, "^Worker(%d+)$"))
