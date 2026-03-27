@@ -10,7 +10,7 @@ local function GetWorkerScriptTemplate()
 	return DataFolder:FindFirstChild("Worker") or DataFolder:FindFirstChild("Worker.legacy")
 end
 
-local AIConfig = require(Modules:WaitForChild("AIConfig"))
+local AIConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("AIConfig"))
 local AIEventBus = require(Modules:WaitForChild("AIEventBus"))
 
 local WorkerModule = {
@@ -33,8 +33,18 @@ local function ReleaseWorkerSlot(actorName: string)
 	end
 end
 
+local function CountNonDrainingWorkers(module)
+	local n = 0
+	for _, worker in ipairs(ActorFolder:GetChildren()) do
+		if not module.DrainingActors[worker] then
+			n += 1
+		end
+	end
+	return n
+end
+
 function WorkerModule:StartActor(distributeLoad: boolean)
-	if #ActorFolder:GetChildren() >= self.Settings.MaxWorkers then
+	if CountNonDrainingWorkers(self) >= self.Settings.MaxWorkers then
 		return
 	end
 
