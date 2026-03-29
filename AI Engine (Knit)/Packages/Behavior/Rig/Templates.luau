@@ -12,7 +12,10 @@ function BehaviorTemplates:NewStatTemplate()
 		},
 		Targetting = {
 			GoalPosition = nil,
-			PendingDamage = nil
+			PendingDamage = nil,
+			PendingCombatTarget = nil,
+			PendingCombatAction = nil,
+			ShouldDisengage = nil,
 		},
 		Flags = {}
 	}

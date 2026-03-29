@@ -1,6 +1,21 @@
 # Changelog
 All notable changes to the AI Engine (Knit) will be documented in this file.
 
+## [3.3.0] - 2026-03-28
+### Added
+- **Combat Traits System:** Traits now drive NPC combat behavior including target acquisition, positioning strategy, and attack execution via the new `CombatTraitResolver` dispatcher.
+- **Unified CombatTraitConfig:** Replaced separate `MeleeConfig`/`RangedConfig` types with a single `CombatTraitConfig` that includes engagement parameters (`detectionRange`, `preferredRange`, `minimumRange`, `disengageRange`).
+- **Trait Positioning (ComputeGoalPosition):** Each combat trait now computes where the NPC should stand relative to its target, enabling distinct movement behaviors per archetype.
+- **SpearmanTrait:** New standoff melee trait that maintains preferred distance and retreats from close quarters combat.
+- **Automatic Target Acquisition:** NPCs with registered combat configs now scan for hostile targets via `SpatialGrid` and `FactionModule` during the async phase.
+- **Disengage Logic:** NPCs automatically drop targets that move beyond `disengageRange` or die.
+
+### Changed
+- `MeleeTrait` and `RangedTrait` updated to use unified `CombatTraitConfig` (`attackRange` replaces `range`).
+- `GetMelee`/`GetRanged` in `CombatConfig` are now deprecated wrappers forwarding to the new `GetCombat` API.
+- Rig behavior `UpdateAsync`/`UpdateSync` now call `CombatTraitResolver` for combat evaluation and resolution.
+- Rig `Templates.luau` expanded with `PendingCombatTarget`, `PendingCombatAction`, and `ShouldDisengage` fields.
+
 ## [3.2.0] - 2026-03-27
 ### Changed
 - Added a worker draining state on server workers so draining actors stop accepting new NPC assignments and only process remaining NPCs.

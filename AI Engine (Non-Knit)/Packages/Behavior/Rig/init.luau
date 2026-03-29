@@ -13,7 +13,8 @@ local TemplateModule = require(script:WaitForChild("Templates"))
 local HybridPathfollower = require(Modules:WaitForChild("HybridPathfollower"))
 local PathingLibrary = require(script:WaitForChild("PathLibrary"))
 
--- No Knit dependency. Use generic shared packages.
+local CombatTraitResolver = require(script.Parent.Parent:WaitForChild("Combat"):WaitForChild("CombatTraitResolver"))
+
 local ShortUUID = require(Packages:WaitForChild("ShortUUID"))
 
 local Behavior = {}
@@ -121,7 +122,7 @@ end
 
 function Behavior:UpdateAsync(NPC:Model, dt: number)
 	if not NPC then return end
-	debug.profilebegin("ExampleNPC_UpdateAsync")
+	debug.profilebegin("Rig_UpdateAsync")
 	local Data = ST_Registry:GetSharedTable("AI")
 	if not Data then 
 		debug.profileend()
@@ -149,18 +150,21 @@ function Behavior:UpdateAsync(NPC:Model, dt: number)
 	end
 	
 	SharedTable.update(Data, NPC.Name, function(CurrentValue)
-		-- TODO: Implement async logic (senses, targeting, path computation request generation)
-		
 		if time() - (CurrentValue.Timers.WanderTimer or 0) > math.random(6, 12) then
 			CurrentValue.Timers.WanderTimer = time()
 			
 			if state == "Wandering" then
-				-- Fallback: wander around current position
 				local startPos = NPC:IsA("Model") and NPC:GetPivot().Position or NPC.Position
 				local randomOffset = Vector3.new(math.random(-15, 15), 0, math.random(-15, 15))
 				CurrentValue.Targetting.GoalPosition = startPos + randomOffset
 			end
 		end
+
+		local className = NPC:GetAttribute("Class")
+		if className then
+			CombatTraitResolver.EvaluateAsync(NPC, CurrentValue, className)
+		end
+
 		return CurrentValue
 	end)
 	debug.profileend()
@@ -168,7 +172,7 @@ end
 
 function Behavior:UpdateSync(NPC:Model, DeltaTime: number)
 	if not NPC then return end
-	debug.profilebegin("ExampleNPC_UpdateSync")
+	debug.profilebegin("Rig_UpdateSync")
 	local Data = ST_Registry:GetSharedTable("AI")
 	if not Data then 
 		debug.profileend()
@@ -186,10 +190,20 @@ function Behavior:UpdateSync(NPC:Model, DeltaTime: number)
 		return 
 	end
 
+	local className = NPC:GetAttribute("Class")
+	if className then
+		CombatTraitResolver.ResolveSync(NPC, NPC_Data, NPC.Name, Data, className)
+		NPC_Data = Data[NPC.Name]
+	end
+
 	local state = NPC:GetAttribute("State")
+	local combatTargetUUID = NPC:GetAttribute("CombatTargetUUID")
+	if combatTargetUUID then
+		state = "Combat"
+	end
+
 	local targetPos = NPC_Data.Targetting and NPC_Data.Targetting.GoalPosition
-	
-	-- Drive Hybrid Movement
+
 	if PathingLibrary[NPC] then
 		PathingLibrary[NPC]:Update(DeltaTime or 0.05)
 	end
@@ -198,7 +212,7 @@ function Behavior:UpdateSync(NPC:Model, DeltaTime: number)
 		PathingLibrary[NPC] = HybridPathfollower.new(NPC)
 	end
 
-	if targetPos then	
+	if targetPos then
 		if PathingLibrary[NPC] then
 			if state == "Wandering" or state == "Combat" then
 				if NPC:GetAttribute("Culled") == true then

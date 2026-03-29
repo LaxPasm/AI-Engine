@@ -1,10 +1,12 @@
 --[[
-	Data-first tuning for modular combat traits. Keys must match the NPC's Class attribute
-	(the behavior module name under Packages/Behavior).
+	Data-first tuning for modular combat traits (v3.3.0).
+	Keys must match the NPC's Class attribute (the behavior module name under Packages/Behavior).
 
+	New classes should use CombatByClass with the unified CombatTraitConfig type.
 	Games should edit this file (or replace it) to register their own classes.
 ]]
 
+-- DEPRECATED: use CombatTraitConfig instead
 export type MeleeConfig = {
 	damage: number,
 	range: number,
@@ -12,6 +14,7 @@ export type MeleeConfig = {
 	variant: string?,
 }
 
+-- DEPRECATED: use CombatTraitConfig instead
 export type RangedConfig = {
 	damage: number,
 	range: number,
@@ -19,21 +22,71 @@ export type RangedConfig = {
 	variant: string?,
 }
 
+export type CombatTraitConfig = {
+	trait: string,
+	damage: number,
+	attackRange: number,
+	cooldown: number,
+	variant: string?,
+
+	detectionRange: number,
+	preferredRange: number?,
+	minimumRange: number?,
+	disengageRange: number?,
+}
+
+-- DEPRECATED: kept for backward compatibility, prefer CombatByClass
 local MeleeByClass: { [string]: MeleeConfig } = {
 	-- ExampleNPC = { damage = 10, range = 8, cooldown = 1, variant = "Slash" },
 }
 
+-- DEPRECATED: kept for backward compatibility, prefer CombatByClass
 local RangedByClass: { [string]: RangedConfig } = {
 	-- ExampleArcher = { damage = 12, range = 70, cooldown = 0.9, variant = "Shot" },
 }
 
+local CombatByClass: { [string]: CombatTraitConfig } = {
+	-- ExampleMelee = { trait = "Melee", damage = 10, attackRange = 8, cooldown = 1, variant = "Slash", detectionRange = 60, disengageRange = 80 },
+	-- ExampleRanged = { trait = "Ranged", damage = 12, attackRange = 70, cooldown = 0.9, variant = "Shot", detectionRange = 80, preferredRange = 50, disengageRange = 100 },
+	-- ExampleSpearman = { trait = "Spearman", damage = 14, attackRange = 14, cooldown = 1.2, variant = "Thrust", detectionRange = 60, preferredRange = 12, minimumRange = 6, disengageRange = 80 },
+}
+
 local CombatConfig = {}
 
+function CombatConfig.GetCombat(className: string): CombatTraitConfig?
+	return CombatByClass[className]
+end
+
+function CombatConfig.GetTraitModuleName(className: string): string?
+	local cfg = CombatByClass[className]
+	return cfg and cfg.trait
+end
+
+-- DEPRECATED: use GetCombat instead
 function CombatConfig.GetMelee(className: string): MeleeConfig?
+	local cfg = CombatByClass[className]
+	if cfg and cfg.trait == "Melee" then
+		return {
+			damage = cfg.damage,
+			range = cfg.attackRange,
+			cooldown = cfg.cooldown,
+			variant = cfg.variant,
+		}
+	end
 	return MeleeByClass[className]
 end
 
+-- DEPRECATED: use GetCombat instead
 function CombatConfig.GetRanged(className: string): RangedConfig?
+	local cfg = CombatByClass[className]
+	if cfg and cfg.trait == "Ranged" then
+		return {
+			damage = cfg.damage,
+			range = cfg.attackRange,
+			cooldown = cfg.cooldown,
+			variant = cfg.variant,
+		}
+	end
 	return RangedByClass[className]
 end
 

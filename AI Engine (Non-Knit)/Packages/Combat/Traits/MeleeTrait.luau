@@ -23,7 +23,7 @@ function MeleeTrait.EvaluateInCombat(currentValue: any, npc: Instance, combatTar
 	local dist = (myPos - targetPos).Magnitude
 
 	if time() - (currentValue.Timers.CombatTimer or 0) > cfg.cooldown then
-		if dist < cfg.range then
+		if dist < cfg.attackRange then
 			if not currentValue.Targetting then
 				currentValue.Targetting = {}
 			end
@@ -73,11 +73,11 @@ function MeleeTrait.ResolvePending(
 		return
 	end
 
-	local cfg = CombatConfig.GetMelee(className)
+	local cfg = CombatConfig.GetCombat(className)
 	if cfg then
 		local myPos = CombatRuntime.GetWorldPosition(npc)
 		local targetPos = CombatRuntime.GetWorldPosition(target)
-		if (myPos - targetPos).Magnitude >= cfg.range then
+		if (myPos - targetPos).Magnitude >= cfg.attackRange then
 			SharedTable.update(dataTable, dataKey, function(CurrentValue: any)
 				if CurrentValue.Targetting then
 					CurrentValue.Targetting.PendingCombatAction = nil
@@ -109,6 +109,10 @@ function MeleeTrait.ResolvePending(
 		end
 		return CurrentValue
 	end)
+end
+
+function MeleeTrait.ComputeGoalPosition(npcPos: Vector3, targetPos: Vector3, cfg: any): Vector3?
+	return targetPos
 end
 
 return MeleeTrait
