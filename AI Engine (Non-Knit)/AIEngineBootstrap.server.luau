@@ -29,8 +29,16 @@ assertDep(SharedPackages, "Tween+")
 
 print("[AI Engine] Dependencies OK — starting standalone boot...")
 
+-- Registry loads behaviors at require-time (Rig → HybridPathfollower), which expects this folder for raycast filtering.
+if not workspace:FindFirstChild("AI_Workspace") then
+	local folder = Instance.new("Folder")
+	folder.Name = "AI_Workspace"
+	folder.Parent = workspace
+	print("[AI Engine] Created Workspace.AI_Workspace (see README if you prefer adding it in the place file).")
+end
+
 -- Create a minimal registry for the AI Engine's modules
-local EngineRegistry = require(AI_Directory:WaitForChild("Modules"):WaitForChild("Registry"))
+local EngineRegistry = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Registry"))
 local AIService = require(Modules:WaitForChild("AIService"))
 
 local reg = EngineRegistry.new("Server")

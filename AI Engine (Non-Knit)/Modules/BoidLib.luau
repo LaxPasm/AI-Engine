@@ -12,9 +12,9 @@
 
 local CollectionService = game:GetService("CollectionService")
 local ST_Registry = game:GetService("SharedTableRegistry")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Modules = script.Parent
-local AIConfig = require(Modules:WaitForChild("AIConfig"))
+local AIConfig = require(ReplicatedStorage:WaitForChild("AIConfig"))
 
 export type BoidConfig = {
 	ApproachRadius: number?,
@@ -203,7 +203,7 @@ end
 function BoidLib:GetGroupSize(targetUUID: string): number
 	local registry = getRegistry()
 	local n = 0
-	for npcUUID, row in pairs(registry) do
+	for npcUUID, row in registry do
 		if typeof(npcUUID) == "string" and row ~= nil then
 			local t = (row :: any).TargetUUID
 			if t == targetUUID then
@@ -225,7 +225,7 @@ function BoidLib:Compute(_dt: number)
 	local groups: { [string]: { string } } = {}
 	local rowByNpc: { [string]: any } = {}
 
-	for npcUUID, row in pairs(registry) do
+	for npcUUID, row in registry do
 		if typeof(npcUUID) == "string" and row ~= nil then
 			local tid = (row :: any).TargetUUID
 			if typeof(tid) == "string" and tid ~= "" then

@@ -122,7 +122,7 @@ function SpatialGrid:QueryRadius(position: Vector3, radius: number)
 				local cell = sharedGrid[cellKey]
 				
 				if cell then
-					for entityId, _ in pairs(cell) do
+					for entityId, _ in cell do
 						local entity = CollectionService:GetTagged(entityId)[1]
 						if entity then
 							local entityPos = GetEntityPosition(entity)

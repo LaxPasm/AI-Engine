@@ -80,8 +80,12 @@ for identifier = 0, 255 do
 	globalIdentifiers[identifier] = true
 end
 
--- Active tweens collection.
-local tweens: {InternalTween} = table.create(script.Parent:GetAttribute("TweenPreallocations"))
+-- Active tweens collection (optional ModuleScript attribute `TweenPreallocations`).
+local tweenPrealloc = script.Parent:GetAttribute("TweenPreallocations")
+if typeof(tweenPrealloc) ~= "number" or tweenPrealloc < 0 then
+	tweenPrealloc = 256
+end
+local tweens: {InternalTween} = table.create(tweenPrealloc)
 local tweensAmount = 0
 
 -- Tween functions.

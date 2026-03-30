@@ -95,4 +95,15 @@ function CombatConfig.GetRanged(className: string): RangedConfig?
 	return RangedByClass[className]
 end
 
+--[[
+	[TestPackage] DELETE THIS ENTIRE BLOCK when removing the TestPackage/ folder.
+]]
+function CombatConfig._TestRegisterClass(className: string, cfg: CombatTraitConfig)
+	CombatByClass[className] = cfg
+end
+
+function CombatConfig._TestUnregisterClass(className: string)
+	CombatByClass[className] = nil
+end
+
 return CombatConfig
