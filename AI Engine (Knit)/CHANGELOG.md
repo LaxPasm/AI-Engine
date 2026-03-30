@@ -1,6 +1,20 @@
 # Changelog
 All notable changes to the AI Engine (Knit) will be documented in this file.
 
+## [3.3.2] - 2026-03-30
+### Added
+- **Global boid melee spacing system:** Added `Modules/BoidLib.luau` and dedicated `Data/BoidWorker.luau` Actor compute loop for shared melee formation goals.
+- **Boid combat config extensions:** Added optional boid tuning fields on `CombatTraitConfig` (`boidApproachRadius`, `boidMinSeparation`, `boidSeparationWeight`).
+
+### Changed
+- **Combat integration:** `CombatTraitResolver` now registers melee NPCs with boid state during combat evaluation, unregisters on disengage paths, and refreshes boid spacing config when targets change.
+- **Melee positioning:** `MeleeTrait.ComputeGoalPosition` now consumes boid goal output when present and falls back to target position otherwise.
+- **Lifecycle cleanup:** `Registry:DespawnAI` now unregisters boid state by NPC UUID to prevent stale registry entries.
+- **Worker orchestration:** `AIService` now spawns one `BoidWorker` Actor and excludes it from regular NPC worker rebalance/drain logic.
+
+### Documentation
+- Added `Documents/Deployment - Boid Combat v3.3.2.md` and linked it from `Documents/Deployment - AI Engine.md`.
+
 ## [3.3.1] - 2026-03-28
 ### Added
 - **TargetPolicies:** Optional `CombatTraitConfig.targetPolicy` and `targetCandidateLimit` for combat target acquisition.

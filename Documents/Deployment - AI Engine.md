@@ -1,6 +1,6 @@
 # AI Engine — Deployment Guide
 
-This document describes how to deploy the AI Engine into a Roblox game project, including prerequisites, layout, and **Combat Traits** configuration. Use it alongside feature-specific notes such as [Deployment - V3 Multithreading.md](Deployment%20-%20V3%20Multithreading.md), [Deployment - SpatialGrid.md](Deployment%20-%20SpatialGrid.md), [Deployment - FPS Budgeting.md](Deployment%20-%20FPS%20Budgeting.md), [Deployment - Combat Traits v3.3.md](Deployment%20-%20Combat%20Traits%20v3.3.md) for legacy upgrades, and [Deployment - TargetPolicies v3.3.1.md](Deployment%20-%20TargetPolicies%20v3.3.1.md) for target selection.
+This document describes how to deploy the AI Engine into a Roblox game project, including prerequisites, layout, and **Combat Traits** configuration. Use it alongside feature-specific notes such as [Deployment - V3 Multithreading.md](Deployment%20-%20V3%20Multithreading.md), [Deployment - SpatialGrid.md](Deployment%20-%20SpatialGrid.md), [Deployment - FPS Budgeting.md](Deployment%20-%20FPS%20Budgeting.md), [Deployment - Combat Traits v3.3.md](Deployment%20-%20Combat%20Traits%20v3.3.md) for legacy upgrades, [Deployment - TargetPolicies v3.3.1.md](Deployment%20-%20TargetPolicies%20v3.3.1.md) for target selection, and [Deployment - Boid Combat v3.3.2.md](Deployment%20-%20Boid%20Combat%20v3.3.2.md) for melee spacing.
 
 **Current engine version:** see `VERSION` inside `AI Engine (Knit)` or `AI Engine (Non-Knit)`.
 
@@ -66,7 +66,7 @@ Server **Actors** run `Data/Worker` scripts in parallel; behaviors implement `Up
 
 ## 4. Deploying Combat Traits (v3.3.0+)
 
-**Upgrading from an older engine (3.2.x or earlier)?** Use the step-by-step merge guide: [Deployment - Combat Traits v3.3.md](Deployment%20-%20Combat%20Traits%20v3.3.md). For **v3.3.1** target-selection options, see [Deployment - TargetPolicies v3.3.1.md](Deployment%20-%20TargetPolicies%20v3.3.1.md).
+**Upgrading from an older engine (3.2.x or earlier)?** Use the step-by-step merge guide: [Deployment - Combat Traits v3.3.md](Deployment%20-%20Combat%20Traits%20v3.3.md). For **v3.3.1** target-selection options, see [Deployment - TargetPolicies v3.3.1.md](Deployment%20-%20TargetPolicies%20v3.3.1.md). For **v3.3.2** melee boid spacing deployment and tuning, see [Deployment - Boid Combat v3.3.2.md](Deployment%20-%20Boid%20Combat%20v3.3.2.md).
 
 Combat is **data-driven** and **optional per class**. If `CombatConfig.CombatByClass` has no entry for an NPC’s `Class` attribute, `CombatTraitResolver` no-ops and the NPC behaves as before (wander only, unless you set `CombatTargetUUID` yourself).
 
