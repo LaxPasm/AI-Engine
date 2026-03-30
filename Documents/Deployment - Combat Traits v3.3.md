@@ -4,6 +4,8 @@ This document is for **updating an existing game** that already runs an older AI
 
 For first-time engine setup, see [Deployment - AI Engine.md](Deployment%20-%20AI%20Engine.md).
 
+**v3.3.1+:** Target selection policies (`targetPolicy`, `targetCandidateLimit`, `TargetPolicy` module, `ReturnTargetsInRange` pool size) are documented in [Deployment - TargetPolicies v3.3.1.md](Deployment%20-%20TargetPolicies%20v3.3.1.md).
+
 ---
 
 ## 1. What changed in v3.3.0 (combat-related)

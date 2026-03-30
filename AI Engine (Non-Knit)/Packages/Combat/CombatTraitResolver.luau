@@ -1,13 +1,18 @@
 --[[
-	Central combat-trait dispatcher (v3.3.0).
+	Central combat-trait dispatcher (v3.3.1).
 	Called from Rig's UpdateAsync / UpdateSync to drive trait-based combat.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
 
+local AI_Directory = script.Parent.Parent.Parent
+local Modules = AI_Directory:WaitForChild("Modules")
+
 local CombatConfig = require(script.Parent:WaitForChild("CombatConfig"))
 local CombatRuntime = require(script.Parent:WaitForChild("CombatRuntime"))
 local GlobalBehavior = require(script.Parent.Parent:WaitForChild("GlobalBehavior"))
+local TargetPolicy = require(script.Parent:WaitForChild("TargetPolicy"))
+local FactionModule = require(Modules:WaitForChild("FactionModule"))
 
 local CombatTraitResolver = {}
 local LoadedTraits: { [string]: any } = {}
@@ -51,13 +56,26 @@ local function resolveCombatTargetId(target: Instance): string?
 end
 
 local function _scanForTarget(npc: Instance, currentValue: any, cfg: any)
-	local targets = GlobalBehavior:ReturnTargetsInRange(npc, cfg.detectionRange, {}, { "AI" })
+	local limit = cfg.targetCandidateLimit or 3
+	local targets = GlobalBehavior:ReturnTargetsInRange(npc, cfg.detectionRange, {}, { "AI" }, limit)
 	if not targets or #targets == 0 then
 		return
 	end
 
-	local target = targets[1]
+	local traitModule = getTraitModule(cfg.trait)
+	local target: Instance? = nil
+	if traitModule and traitModule.PickTarget then
+		target = traitModule.PickTarget(npc, targets, cfg)
+	end
+	if not target then
+		target = TargetPolicy.Select(npc, targets, cfg.targetPolicy, cfg)
+	end
+
 	if not target or not target.Parent then
+		return
+	end
+
+	if not FactionModule:IsHostile(npc, target) then
 		return
 	end
 

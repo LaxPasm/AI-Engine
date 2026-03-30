@@ -15,7 +15,7 @@ GlobalBehavior provides common utility functions used by all per-type Behavior m
 ```lua
 BehaviorModule:ComprehendTarget(NPC, Target, Data) -> number?
 BehaviorModule:AlertRegion(NPC, Enemy, Radius, Ignores, TagName?) -> {Instance}
-BehaviorModule:ReturnTargetsInRange(NPC, Range, Ignores, TargetTags, Ordered) -> {Instance}
+BehaviorModule:ReturnTargetsInRange(NPC, Range, Ignores, TargetTags, maxCandidates?) -> {Instance}
 BehaviorModule:InLOS(Sender, StartPosition, Target, Range) -> boolean
 BehaviorModule:IsInFOV(Sender, FOV, Target, Debug?) -> boolean
 BehaviorModule:GenerateSerial() -> string
@@ -46,11 +46,13 @@ Filter chain:
 Similar to AlertRegion but returns **prioritized, faction-scored** results:
 
 ```lua
-local targets = BehaviorModule:ReturnTargetsInRange(NPC, 100, {"Stasis", "CleanUp"}, {"AI", "AutoShoot"}, true)
+local targets = BehaviorModule:ReturnTargetsInRange(NPC, 100, {"Stasis", "CleanUp"}, {"AI", "AutoShoot"}, 16)
 ```
 
+Optional fifth argument **`maxCandidates`** (number, default **3**): how many instances to return after sorting.
+
 Scoring: `Priority = Distance / |RelationshipLevel|`
-Lower scores = higher priority. Returns max 3 results.
+Lower scores = higher priority.
 
 ---
 

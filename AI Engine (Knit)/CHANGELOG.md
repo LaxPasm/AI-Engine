@@ -1,6 +1,19 @@
 # Changelog
 All notable changes to the AI Engine (Knit) will be documented in this file.
 
+## [3.3.1] - 2026-03-28
+### Added
+- **TargetPolicies:** Optional `CombatTraitConfig.targetPolicy` and `targetCandidateLimit` for combat target acquisition.
+- **`TargetPolicy` module** (`Packages/Combat/TargetPolicy.luau`) with built-in policy ids: `Default`, `EngineDefault`, `Nearest`, `HighestCurrentHealth`, `LowestCurrentHealth`, `Furthest`.
+- Optional **`PickTarget(npc, candidates, cfg)`** on combat trait modules; resolver uses it before `TargetPolicy.Select` when non-nil.
+
+### Changed
+- **`GlobalBehavior:ReturnTargetsInRange`:** Fifth parameter is now optional **`maxCandidates`** (default **3**), capping how many sorted hostiles are returned. Replaces the previous unused placeholder argument.
+- **`CombatTraitResolver`:** Builds candidate pool with `targetCandidateLimit`, applies `PickTarget` / `TargetPolicy.Select`, and re-validates **`FactionModule:IsHostile`** on the chosen target.
+
+### Documentation
+- New **`Documents/Deployment - TargetPolicies v3.3.1.md`**; cross-links from Combat Traits and AI Engine deployment guides; **`07-GlobalBehavior.md`** API updated.
+
 ## [3.3.0] - 2026-03-28
 ### Added
 - **Combat Traits System:** Traits now drive NPC combat behavior including target acquisition, positioning strategy, and attack execution via the new `CombatTraitResolver` dispatcher.

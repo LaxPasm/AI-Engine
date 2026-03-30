@@ -110,14 +110,19 @@ function BehaviorModule:GenerateSerial()
 	return NewSerial
 end
 
-function BehaviorModule:ReturnTargetsInRange(NPC:Instance, Range:number, Ignores:{}, TargetTags:{}, Ordered:boolean)
+-- maxCandidates: optional cap on how many hostiles to return after sorting (default 3). Omit or pass nil for default.
+function BehaviorModule:ReturnTargetsInRange(NPC:Instance, Range:number, Ignores:{}, TargetTags:{}, maxCandidates: number?)
 	if NPC and Range and TargetTags then
-		local Targets = {}
-		local Ordered = {}
+		local Scored: { { any } } = {}
 		local Final = {}
 
 		local NPCPos = GetEntityPosition(NPC)
 		if not NPCPos then return {} end
+
+		local cap = maxCandidates or 3
+		if cap < 1 then
+			cap = 1
+		end
 
 		-- Replace O(n) CollectionService loop with SpatialGrid lookup
 		local ActiveEntities = SpatialGrid:QueryRadius(NPCPos, Range)
@@ -148,24 +153,24 @@ function BehaviorModule:ReturnTargetsInRange(NPC:Instance, Range:number, Ignores
 					if TargetPos then
 						local Magnitude = (NPCPos - TargetPos).Magnitude
 						local Relationship = FactionModule:GetEntityRelationship(NPC, Item)
-						table.insert(Ordered,{Item,Magnitude,Relationship})
+						table.insert(Scored, { Item, Magnitude, Relationship })
 					end
 				end
 			end
 		end
 
-		if #Ordered > 0 then
-			table.sort(Ordered, function(a, b)
+		if #Scored > 0 then
+			table.sort(Scored, function(a, b)
 				-- Priority Score = Distance / Absolute Relationship
 				local scoreA = a[2] / math.max(0.001, math.abs(a[3]))
 				local scoreB = b[2] / math.max(0.001, math.abs(b[3]))
-				
+
 				return scoreA < scoreB
 			end)
 
-			for i,v in ipairs(Ordered) do
-				if i <= 3 then
-					table.insert(Final,v[1])
+			for i, v in ipairs(Scored) do
+				if i <= cap then
+					table.insert(Final, v[1])
 				end
 			end
 
