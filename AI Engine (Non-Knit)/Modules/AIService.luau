@@ -118,6 +118,38 @@ function AIService:Start()
 
 	local RandomSeed = Random.new()
 
+	local function isNpcWorkerActor(actor: Instance): boolean
+		return actor:IsA("Actor") and string.match(actor.Name, "^Worker%d+$") ~= nil
+	end
+
+	local function getNpcWorkerActors(): { Instance }
+		local list = {}
+		for _, child in ipairs(ActorFolder:GetChildren()) do
+			if isNpcWorkerActor(child) then
+				table.insert(list, child)
+			end
+		end
+		return list
+	end
+
+	-- Single BoidWorker Actor (not managed by WorkerManager; not counted in NPC worker rebalance)
+	do
+		if not ActorFolder:FindFirstChild("BoidWorker") then
+			local DataFolder = AI_Directory:WaitForChild("Data")
+			local boidTemplate = DataFolder:FindFirstChild("BoidWorker")
+			if boidTemplate then
+				local boidActor = Instance.new("Actor")
+				boidActor.Name = "BoidWorker"
+				boidActor.Parent = ActorFolder
+
+				local boidScript = boidTemplate:Clone()
+				boidScript.Name = "BoidWorker"
+				boidScript.Parent = boidActor
+				boidScript.Enabled = true
+			end
+		end
+	end
+
 	CollectionService:GetInstanceAddedSignal("InUse"):Connect(function(Object: Instance)
 		if not UseTimers[Object] then
 			UseTimers[Object] = time() + RandomSeed:NextNumber(AIConfig:Get("InUseMinTime"), AIConfig:Get("InUseMaxTime"))
@@ -143,7 +175,7 @@ function AIService:Start()
 			local MaxActors = WorkerManager.Settings.MaxWorkers
 			local NPCsPerWorker = math.max(1, AIConfig:Get("NPCsPerWorker") or 8)
 			local RequiredWorkers = math.clamp(math.ceil(#AI_Pool / NPCsPerWorker), 0, MaxActors)
-			local Workers = ActorFolder:GetChildren()
+			local Workers = getNpcWorkerActors()
 
 			if #AI_Pool <= 0 and #Workers > 0 then
 				for _, worker: Actor in ipairs(Workers) do
@@ -168,7 +200,11 @@ function AIService:Start()
 						local drainCandidate: Actor? = nil
 						local drainCandidateLoad = math.huge
 						for _, worker in ipairs(ActorFolder:GetChildren()) do
-							if not WorkerManager.DrainingActors[worker] and not marked[worker] then
+							if
+								isNpcWorkerActor(worker)
+								and not WorkerManager.DrainingActors[worker]
+								and not marked[worker]
+							then
 								local workerLoad = #CollectionService:GetTagged(worker.Name)
 								if workerLoad < drainCandidateLoad then
 									drainCandidate = worker
