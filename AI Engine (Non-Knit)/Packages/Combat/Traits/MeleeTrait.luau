@@ -10,6 +10,14 @@ local CombatRuntime = require(script.Parent.Parent:WaitForChild("CombatRuntime")
 local CombatConfig = require(script.Parent.Parent:WaitForChild("CombatConfig"))
 
 local HealthModule
+local BoidLibModule: any
+local function getBoidLib(): any
+	if not BoidLibModule then
+		BoidLibModule = require(Modules:WaitForChild("BoidLib"))
+	end
+	return BoidLibModule
+end
+
 local MeleeTrait = {}
 
 function MeleeTrait.EvaluateInCombat(currentValue: any, npc: Instance, combatTargetUUID: string, cfg: any)
@@ -111,7 +119,18 @@ function MeleeTrait.ResolvePending(
 	end)
 end
 
-function MeleeTrait.ComputeGoalPosition(npcPos: Vector3, targetPos: Vector3, cfg: any): Vector3?
+function MeleeTrait.ComputeGoalPosition(
+	npcPos: Vector3,
+	targetPos: Vector3,
+	cfg: any,
+	npcUUID: string?
+): Vector3?
+	if npcUUID and npcUUID ~= "" then
+		local boidGoal = getBoidLib():GetGoalPosition(npcUUID)
+		if boidGoal then
+			return boidGoal
+		end
+	end
 	return targetPos
 end
 

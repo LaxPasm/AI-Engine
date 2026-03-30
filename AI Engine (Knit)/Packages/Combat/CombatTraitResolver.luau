@@ -14,6 +14,14 @@ local GlobalBehavior = require(script.Parent.Parent:WaitForChild("GlobalBehavior
 local TargetPolicy = require(script.Parent:WaitForChild("TargetPolicy"))
 local FactionModule = require(Modules:WaitForChild("FactionModule"))
 
+local BoidLibModule: any
+local function getBoidLib(): any
+	if not BoidLibModule then
+		BoidLibModule = require(Modules:WaitForChild("BoidLib"))
+	end
+	return BoidLibModule
+end
+
 local CombatTraitResolver = {}
 local LoadedTraits: { [string]: any } = {}
 
@@ -117,6 +125,12 @@ function CombatTraitResolver.EvaluateAsync(npc: Instance, currentValue: any, cla
 		if not currentValue.Targetting then
 			currentValue.Targetting = {}
 		end
+		if cfg.trait == "Melee" then
+			local npcUUIDDead = npc:GetAttribute("UUID") :: string?
+			if npcUUIDDead and npcUUIDDead ~= "" then
+				getBoidLib():Unregister(npcUUIDDead)
+			end
+		end
 		currentValue.Targetting.ShouldDisengage = true
 		debug.profileend()
 		return
@@ -128,13 +142,30 @@ function CombatTraitResolver.EvaluateAsync(npc: Instance, currentValue: any, cla
 		return
 	end
 
+	local npcUUID = npc:GetAttribute("UUID") :: string?
+
+	if cfg.trait == "Melee" and npcUUID and npcUUID ~= "" then
+		local boid = getBoidLib()
+		local approachR = cfg.boidApproachRadius
+		if approachR == nil then
+			approachR = cfg.attackRange - 1
+		end
+		local boidCfg = {
+			ApproachRadius = approachR,
+			MinSeparation = cfg.boidMinSeparation,
+			SeparationWeight = cfg.boidSeparationWeight,
+		}
+		-- Always Register: overwrites target + spacing. UpdateTarget alone kept stale ApproachRadius / separation after target switches.
+		boid:Register(npcUUID, combatTargetUUID, boidCfg)
+	end
+
 	-- Pass attackRange as range for trait modules that expect the legacy field
 	traitModule.EvaluateInCombat(currentValue, npc, combatTargetUUID, cfg)
 
 	if traitModule.ComputeGoalPosition then
 		local npcPos = CombatRuntime.GetWorldPosition(npc)
 		local targetPos = CombatRuntime.GetWorldPosition(target)
-		local goalPos = traitModule.ComputeGoalPosition(npcPos, targetPos, cfg)
+		local goalPos = traitModule.ComputeGoalPosition(npcPos, targetPos, cfg, npcUUID)
 		if goalPos then
 			if not currentValue.Targetting then
 				currentValue.Targetting = {}
@@ -150,6 +181,9 @@ function CombatTraitResolver.EvaluateAsync(npc: Instance, currentValue: any, cla
 		if dist > cfg.disengageRange then
 			if not currentValue.Targetting then
 				currentValue.Targetting = {}
+			end
+			if cfg.trait == "Melee" and npcUUID and npcUUID ~= "" then
+				getBoidLib():Unregister(npcUUID)
 			end
 			currentValue.Targetting.ShouldDisengage = true
 		end

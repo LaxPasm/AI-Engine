@@ -37,6 +37,11 @@ export type CombatTraitConfig = {
 	-- Target acquisition (v3.3.1): see TargetPolicy.luau and Documents/Deployment - TargetPolicies v3.3.1.md
 	targetPolicy: string?,
 	targetCandidateLimit: number?,
+
+	-- Optional boid spacing overrides (melee only; nil = use AIConfig / derived defaults)
+	boidApproachRadius: number?,
+	boidMinSeparation: number?,
+	boidSeparationWeight: number?,
 }
 
 -- DEPRECATED: kept for backward compatibility, prefer CombatByClass

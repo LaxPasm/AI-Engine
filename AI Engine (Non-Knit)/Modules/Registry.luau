@@ -140,6 +140,11 @@ end
 
 function Registry:DespawnAI(Character:Model)
 	if Character and Character:HasTag("AI") and Character:GetAttribute("Class") then
+		local npcUUID = Character:GetAttribute("UUID") :: string?
+		if npcUUID and npcUUID ~= "" then
+			local BoidLib = require(Modules:WaitForChild("BoidLib"))
+			BoidLib:Unregister(npcUUID)
+		end
 		if LoadedBehaviors[Character:GetAttribute("Class")] then 
 			LoadedBehaviors[Character:GetAttribute("Class")]:Despawn(Character)
 		end
