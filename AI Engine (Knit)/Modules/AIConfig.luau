@@ -67,6 +67,13 @@ local Settings = ProxyTable({
 
 	-- Health System
 	AllowFriendlyFire        = false, -- If true, FactionModule:IsFriendly checks return false for damage
+
+	-- BoidLib (melee flock / spacing defaults; see Modules/BoidLib.luau)
+	BoidDefaultApproachRadius   = 7,    -- Ideal ring distance from combat target (studs)
+	BoidDefaultMinSeparation    = 5,    -- Minimum horizontal spacing between allies (studs)
+	BoidDefaultSeparationWeight = 1.5,  -- Repulsion strength multiplier
+	BoidDefaultSpreadWeight     = 1.0,  -- Tangential spread along ring
+	BoidComputeHz               = 10,   -- Intended tick rate for dedicated BoidWorker
 })
 
 function AIConfig:Get(key: string): any
